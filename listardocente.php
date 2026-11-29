@@ -1,6 +1,6 @@
 <?php
 session_start();
-include('../conexion.php');
+include('conexion.php');
 // 1. OBTENER EL FILTRO DE ÁREA SELECCIONADO (Por defecto 'Todos')
 $area_filtro = isset($_GET['area']) ? trim($_GET['area']) : 'Todos';
 // 2. OBTENER TODAS LAS ÁREAS / CURSOS ÚNICOS PARA LAS PESTAÑAS
@@ -96,7 +96,7 @@ $resultado = mysqli_query($conexion, $sql);
                 </div>
                 <div class="btn-group">
                     <a href="agregardocente.php" class="btn btn-primary"><i class="fa-solid fa-user-plus"></i> + Nuevo Docente</a>
-                    <a href="../reportes/panel.php" class="btn btn-secondary"><i class="fa-solid fa-house"></i> Panel Principal</a>
+                    <a href="panel.php" class="btn btn-secondary"><i class="fa-solid fa-house"></i> Panel Principal</a>
                 </div>
             </div>
 
@@ -143,11 +143,11 @@ $resultado = mysqli_query($conexion, $sql);
 
                         <!-- BOTÓN PARA ABRIR EL HORARIO DEL DOCENTE -->
                         <?php if ($tiene_horario): ?>
-                            <a href="../otros/horarios.php?id_docente=<?php echo $id_docente; ?>" class="btn-horario-pill btn-horario-existe">
+                            <a href="horarios.php?id_docente=<?php echo $id_docente; ?>" class="btn-horario-pill btn-horario-existe">
                                 <i class="fa-solid fa-calendar-check"></i> Ver / Editar Horario
                             </a>
                         <?php else: ?>
-                            <a href="../otros/horarios.php?id_docente=<?php echo $id_docente; ?>" class="btn-horario-pill btn-horario-nuevo">
+                            <a href="horarios.php?id_docente=<?php echo $id_docente; ?>" class="btn-horario-pill btn-horario-nuevo">
                                 <i class="fa-solid fa-calendar-plus"></i> + Asignar Horario
                             </a>
                         <?php endif; ?>
