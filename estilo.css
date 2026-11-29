@@ -1,0 +1,218 @@
+/* --- ESTILOS GLOBALES SISTEMA AIP03 --- */
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f4f6f9;
+    margin: 20px;
+    color: #333;
+}
+
+.main-container {
+    max-width: 1250px;
+    margin: 0 auto;
+}
+
+/* Cajas y Tarjetas Contenedoras */
+.box-card {
+    background: #ffffff;
+    padding: 22px 25px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    margin-bottom: 20px;
+}
+
+.header-flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #e9ecef;
+    padding-bottom: 12px;
+    margin-bottom: 20px;
+}
+
+.header-flex h2 {
+    margin: 0;
+    color: #007bff;
+    font-size: 20px;
+}
+
+/* Formulario */
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+    align-items: end;
+}
+
+label {
+    font-weight: bold;
+    font-size: 13px;
+    display: block;
+    margin-bottom: 5px;
+    color: #495057;
+}
+
+input, select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #ced4da;
+    border-radius: 5px;
+    box-sizing: border-box;
+    font-size: 14px;
+}
+
+/* Seccion dináimca de Suplencia */
+.box-suplencia {
+    grid-column: 1 / -1;
+    background: #fff3cd;
+    border: 1px solid #ffeba2;
+    padding: 12px;
+    border-radius: 6px;
+    display: none;
+}
+
+/* Botones Principales Pequeños y Compactos */
+.btn {
+    display: inline-block;
+    padding: 7px 15px;
+    font-size: 13px;
+    font-weight: bold;
+    border-radius: 4px;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-primary { background-color: #007bff; color: white; }
+.btn-primary:hover { background-color: #0056b3; }
+
+.btn-success { background-color: #28a745; color: white; }
+.btn-success:hover { background-color: #218838; }
+
+.btn-secondary { background-color: #6c757d; color: white; }
+.btn-secondary:hover { background-color: #5a6268; }
+
+.actions-row {
+    grid-column: 1 / -1;
+    text-align: right;
+    margin-top: 10px;
+}
+
+/* Listado de Docentes y Scroll */
+.contador-badge {
+    background: #17a2b8;
+    color: white;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+}
+
+.scroll-container {
+    max-height: 520px;
+    overflow-y: auto;
+    padding: 10px;
+    background: #ebedf0;
+    border-radius: 8px;
+    border: 1px solid #dcdfe3;
+}
+
+/* Grilla que acomoda 6 tarjetas por fila en pantalla completa */
+.grid-docentes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 12px;
+}
+
+/* Paneles Chiquitos (Tarjetas) */
+.card-docente {
+    background: #fff;
+    border-radius: 6px;
+    padding: 10px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    border-top: 3px solid #007bff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+}
+
+.id-badge {
+    background: #e9ecef;
+    color: #6c757d;
+    font-size: 10px;
+    font-weight: bold;
+    padding: 2px 5px;
+    border-radius: 3px;
+}
+
+.tipo-badge {
+    font-size: 9px;
+    font-weight: bold;
+    padding: 2px 5px;
+    border-radius: 8px;
+    background-color: #e2e3e5;
+    color: #383d41;
+    text-transform: uppercase;
+}
+
+.card-docente h3 {
+    margin: 4px 0;
+    font-size: 14px;
+    color: #111;
+    font-weight: bold;
+    line-height: 1.2;
+}
+
+.card-docente p {
+    margin: 2px 0;
+    font-size: 11px;
+    color: #555;
+}
+
+.card-docente .reemplazo-info {
+    color: #d9534f;
+    font-weight: bold;
+    font-size: 10px;
+    margin-top: 5px;
+    background: #fdf7f7;
+    padding: 3px;
+    border-radius: 3px;
+    border-left: 2px solid #d9534f;
+}
+
+/* Botones de Acción dentro del Panel */
+.card-actions {
+    display: flex;
+    gap: 5px;
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px dashed #dee2e6;
+}
+
+.btn-xs {
+    padding: 3px 8px;
+    font-size: 11px;
+    border-radius: 3px;
+    text-decoration: none;
+    color: white;
+    font-weight: bold;
+    text-align: center;
+    flex: 1;
+}
+
+.btn-edit { background-color: #ffc107; color: #212529; }
+.btn-edit:hover { background-color: #e0a800; }
+
+.btn-delete { background-color: #dc3545; color: white; }
+.btn-delete:hover { background-color: #c82333; }
+
+/* Mensajes de Alerta */
+.alerta { padding: 10px; border-radius: 5px; margin-bottom: 15px; text-align: center; font-weight: bold; font-size: 13px; }
+.exito { background: #d4edda; color: #155724; }
+.error { background: #f8d7da; color: #721c24; }

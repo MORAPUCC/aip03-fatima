@@ -1,0 +1,97 @@
+/* ==========================================
+   ESTILOS EXCLUSIVOS PARA EQUIPOS / LISTAR
+   ========================================== */
+
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+body { background-color: #f0f4f8; color: #334155; min-height: 100vh; }
+
+/* NAVBAR SUPERIOR CON LOGOS Y FRASE RELIGIOSA */
+.navbar { 
+    background: #0f172a; 
+    color: white; 
+    padding: 10px 30px; 
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center; 
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15); 
+}
+.navbar-brand { display: flex; align-items: center; gap: 15px; }
+.navbar-brand img { height: 45px; width: auto; object-fit: contain; }
+.navbar-brand h1 { font-size: 18px; font-weight: 600; letter-spacing: 0.5px; margin: 0; }
+
+.phrase-container {
+    text-align: center;
+    font-style: italic;
+    font-size: 13px;
+    color: #38bdf8;
+    font-weight: 500;
+    background: rgba(255, 255, 255, 0.05);
+    padding: 5px 15px;
+    border-radius: 20px;
+    border: 1px solid rgba(56, 189, 248, 0.2);
+}
+
+.user-info { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.user-info img.virgen-logo { 
+    height: 42px; 
+    width: 42px; 
+    border-radius: 50%; 
+    object-fit: cover; 
+    background: #ffffff22; 
+    border: 2px solid #38bdf8; 
+}
+
+.container { max-width: 1350px; margin: 25px auto; padding: 0 20px; }
+
+/* TARJETAS SUPERIORES (KPIS) */
+.kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 22px; }
+.kpi-card { background: white; padding: 18px 22px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); border-left: 5px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
+.kpi-card.laptops { border-left-color: #6366f1; }
+.kpi-card.proyectores { border-left-color: #f59e0b; }
+.kpi-card.controles { border-left-color: #06b6d4; }
+.kpi-info h4 { font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 2px; }
+.kpi-info span { font-size: 26px; font-weight: 700; color: #1e293b; }
+.kpi-icon { font-size: 26px; opacity: 0.85; }
+
+/* PANEL Y BOTONES */
+.card-box { background: white; border-radius: 12px; padding: 20px 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); margin-bottom: 20px; }
+.header-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+.header-title { font-size: 18px; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 10px; }
+
+.btn-group { display: flex; gap: 10px; }
+.btn { padding: 9px 16px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; border: none; cursor: pointer; transition: 0.2s; }
+.btn-primary { background: #4f46e5; color: white; }
+.btn-secondary { background: #64748b; color: white; }
+.btn:hover { opacity: 0.9; }
+
+/* PESTAÑAS DE FILTRO DE TIPO */
+.tabs-container { display: flex; gap: 15px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; }
+.tab-btn { text-decoration: none; color: #64748b; font-weight: 600; font-size: 13px; padding: 6px 12px; border-radius: 6px; display: flex; align-items: center; gap: 6px; position: relative; }
+.tab-btn.active { color: #4f46e5; }
+.tab-btn.active::after { content: ''; position: absolute; bottom: -10px; left: 0; width: 100%; height: 3px; background: #4f46e5; border-radius: 3px; }
+
+/* TABLAS Y GRUPOS POR CURSO/UBICACIÓN */
+.group-card { background: white; border-radius: 12px; padding: 0; box-shadow: 0 4px 15px rgba(0,0,0,0.03); margin-bottom: 20px; overflow: hidden; }
+.group-header { background: #f8fafc; padding: 14px 22px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; }
+.group-header h3 { font-size: 15px; font-weight: 700; color: #334155; display: flex; align-items: center; gap: 8px; }
+.count-badge { background: #e0e7ff; color: #4338ca; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 12px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { background-color: #ffffff; color: #64748b; padding: 12px 18px; text-align: left; font-weight: 600; border-bottom: 1px solid #e2e8f0; font-size: 12px; text-transform: uppercase; }
+td { padding: 14px 18px; border-bottom: 1px solid #f1f5f9; color: #334155; vertical-align: middle; }
+
+/* BADGES DE TIPO Y ESTADO */
+.badge-tipo { padding: 4px 12px; border-radius: 20px; font-weight: 600; font-size: 11px; display: inline-block; }
+.badge-laptop { background: #e0e7ff; color: #4338ca; }
+.badge-proyector { background: #fef3c7; color: #b45309; }
+.badge-control { background: #cff4fc; color: #055160; }
+
+.badge-estado { padding: 4px 12px; border-radius: 20px; font-weight: 600; font-size: 11px; display: inline-block; }
+.badge-disponible { background: #d1fae5; color: #065f46; }
+.badge-prestado { background: #fee2e2; color: #991b1b; }
+
+/* BOTONES DE ACCIÓN (EDITAR / ELIMINAR) */
+.btn-action { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; color: white; text-decoration: none; margin: 0 2px; }
+.btn-edit { background: #f59e0b; }
+.btn-delete { background: #ef4444; }
+.details-sub { font-size: 11px; color: #64748b; margin-top: 2px; display: flex; align-items: center; gap: 4px; }

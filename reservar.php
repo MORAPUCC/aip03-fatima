@@ -1,0 +1,454 @@
+<?php
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+session_start();
+include('../conexion.php');
+
+$mensaje = "";
+$error = "";
+date_default_timezone_set('America/Lima');
+$fecha_actual = date('Y-m-d');
+$hora_actual  = date('H:i');
+
+// 1. Obtener Aulas
+$sql_aulas = "SELECT ID_Aula, Numero_aula, Numero_laptops FROM aula ORDER BY Numero_aula ASC";
+$res_aulas = mysqli_query($conexion, $sql_aulas);
+
+// 2. Obtener Docentes
+$sql_docentes = "SELECT ID_Docente, Nombres_apellidos FROM docentes ORDER BY Nombres_apellidos ASC";
+$res_docentes = mysqli_query($conexion, $sql_docentes);
+
+// 3. Obtener Accesorios (Proyectores, Controles TV, etc. disponibles)
+$sql_accesorios = "SELECT ID_Recurso, Codigo, Tipo FROM recurso_tecnologico WHERE LOWER(TRIM(Tipo)) != 'laptop' AND Estado = 'Disponible' ORDER BY Tipo ASC, Codigo ASC";
+$res_accesorios = mysqli_query($conexion, $sql_accesorios);
+
+$lista_accesorios = [];
+if ($res_accesorios) {
+    while ($acc = mysqli_fetch_assoc($res_accesorios)) {
+        $lista_accesorios[] = $acc;
+    }
+}
+
+// 4. Obtener Laptops clasificadas por ID_Aula
+$sql_laptops = "SELECT * FROM recurso_tecnologico WHERE LOWER(TRIM(Tipo)) = 'laptop' ORDER BY CAST(Codigo AS UNSIGNED) ASC, Codigo ASC";
+$res_laptops = mysqli_query($conexion, $sql_laptops);
+
+$todas_las_laptops = [];
+$laptops_por_aula  = [];
+
+if ($res_laptops) {
+    while ($lap = mysqli_fetch_assoc($res_laptops)) {
+        $todas_las_laptops[] = $lap;
+        
+        $id_a = 0;
+        foreach (['ID_Aula', 'id_aula', 'ID_aula'] as $key) {
+            if (isset($lap[$key]) && !empty($lap[$key])) {
+                $id_a = intval($lap[$key]);
+                break;
+            }
+        }
+
+        if ($id_a > 0) {
+            if (!isset($laptops_por_aula[$id_a])) {
+                $laptops_por_aula[$id_a] = [];
+            }
+            $laptops_por_aula[$id_a][] = $lap;
+        }
+    }
+}
+
+// PROCESAR GUARDADO DE RESERVA
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $id_aula     = intval($_POST['id_aula']);
+    $id_docente  = intval($_POST['id_docente']);
+    $turno       = mysqli_real_escape_string($conexion, $_POST['turno']);
+    $fecha_res   = mysqli_real_escape_string($conexion, $_POST['fecha_reserva']);
+    $hora_inicio = mysqli_real_escape_string($conexion, $_POST['hora_inicio']);
+    $hora_fin    = mysqli_real_escape_string($conexion, $_POST['hora_fin']);
+    $obs         = trim($_POST['observaciones']);
+    
+    $laptops_seleccionadas     = isset($_POST['laptops']) && is_array($_POST['laptops']) ? $_POST['laptops'] : [];
+    $accesorios_fijos          = isset($_POST['accesorios_fijos']) && is_array($_POST['accesorios_fijos']) ? $_POST['accesorios_fijos'] : [];
+    $accesorios_recursos_ids   = isset($_POST['accesorios_recursos']) && is_array($_POST['accesorios_recursos']) ? $_POST['accesorios_recursos'] : [];
+
+    // Validación
+    $valido = true;
+    if ($id_aula <= 0) {
+        $error = "Por favor selecciona un aula válida.";
+        $valido = false;
+    } elseif ($id_docente <= 0) {
+        $error = "Por favor selecciona un docente válido.";
+        $valido = false;
+    } elseif ($turno === 'Mañana' && ($hora_inicio < '07:00' || $hora_fin > '12:50')) {
+        $error = "Horario no permitido. El turno Mañana es de 07:00 AM a 12:50 PM.";
+        $valido = false;
+    } elseif ($turno === 'Tarde' && ($hora_inicio < '13:00' || $hora_fin > '18:30')) {
+        $error = "Horario no permitido. El turno Tarde es de 01:00 PM (13:00) a 06:30 PM (18:30).";
+        $valido = false;
+    } elseif ($hora_inicio >= $hora_fin) {
+        $error = "La hora de inicio no puede ser mayor o igual a la hora de fin.";
+        $valido = false;
+    }
+
+    if ($valido) {
+        // 1. Marcar laptops seleccionadas como Prestado
+        $ids_laptops_validos = [];
+        foreach ($laptops_seleccionadas as $id_lap) {
+            $id_l = intval($id_lap);
+            if ($id_l > 0) {
+                $ids_laptops_validos[] = $id_l;
+                mysqli_query($conexion, "UPDATE recurso_tecnologico SET Estado = 'Prestado' WHERE ID_Recurso = '$id_l'");
+            }
+        }
+
+        // 2. Marcar recursos tecnológicos adicionales (Proyectores, Controles TV) como Prestado
+        $nombres_equipos_extra = [];
+        $ids_recursos_extra = [];
+        foreach ($accesorios_recursos_ids as $id_acc_rec) {
+            $id_ar = intval($id_acc_rec);
+            if ($id_ar > 0) {
+                $ids_recursos_extra[] = $id_ar;
+                mysqli_query($conexion, "UPDATE recurso_tecnologico SET Estado = 'Prestado' WHERE ID_Recurso = '$id_ar'");
+                $q_ar = mysqli_query($conexion, "SELECT Tipo, Codigo FROM recurso_tecnologico WHERE ID_Recurso = '$id_ar'");
+                if ($q_ar && $r_ar = mysqli_fetch_assoc($q_ar)) {
+                    $nombres_equipos_extra[] = $r_ar['Tipo'] . " N° " . $r_ar['Codigo'];
+                }
+            }
+        }
+
+        // 3. Construir texto limpio de observaciones
+        $cant_laps = count($ids_laptops_validos);
+        $todos_acc_txt = array_merge($accesorios_fijos, $nombres_equipos_extra);
+
+        $partes_obs = [];
+        $partes_obs[] = "Turno: $turno";
+        $partes_obs[] = "Laptops: $cant_laps";
+        if (!empty($todos_acc_txt)) {
+            $partes_obs[] = "Equipos/Acc: " . implode(", ", $todos_acc_txt);
+        }
+        if (!empty($obs)) {
+            $partes_obs[] = "Nota: " . $obs;
+        }
+        // Guardar IDs ocultos al final para liberar todo con 1 clic al devolver el aula
+        $todos_ids_liberables = array_merge($ids_laptops_validos, $ids_recursos_extra);
+        if (!empty($todos_ids_liberables)) {
+            $partes_obs[] = "[IDS:" . implode(",", $todos_ids_liberables) . "]";
+        }
+
+        $obs_final = mysqli_real_escape_string($conexion, implode(" | ", $partes_obs));
+
+        // 4. Insertar en reserva_aula (para que salga en la tabla de abajo "Control de Aulas Apartadas")
+        $sql_res_aula = "INSERT INTO reserva_aula (ID_Aula, ID_Docente, Fecha, Hora_inicio, Hora_fin, Observaciones, Estado_devolucion) 
+                         VALUES ('$id_aula', '$id_docente', '$fecha_res', '$hora_inicio', '$hora_fin', '$obs_final', 'Apartada')";
+
+        if (mysqli_query($conexion, $sql_res_aula)) {
+            header("Location: ../reportes/panel.php?reserva_exito=1");
+            exit();
+        } else {
+            // Si reserva_aula tuviera otra columna o nombre, respaldo en prestamo marcado como RESERVA_AULA
+            $nota_resp = "RESERVA_AULA | Aula ID #$id_aula | Horario: $hora_inicio a $hora_fin | " . $obs_final;
+            $sql_resp = "INSERT INTO prestamo (ID_Docente, ID_Aula, Fecha, Hora, Turno, Observaciones, Estado) 
+                         VALUES ('$id_docente', '$id_aula', '$fecha_res', '$hora_inicio', '$turno', '$nota_resp', 'Apartado')";
+            if (mysqli_query($conexion, $sql_resp)) {
+                header("Location: ../reportes/panel.php?reserva_exito=1");
+                exit();
+            } else {
+                $error = "Error SQL al registrar la reserva: " . mysqli_error($conexion);
+            }
+        }
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apartar / Reservar Aula - AIP Fátima</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+        body { background-color: #f1f5f9; color: #334155; min-height: 100vh; padding: 25px 20px; }
+        .container { max-width: 1100px; margin: 0 auto; background: white; padding: 30px; border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
+        .form-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 25px; border-bottom: 2px solid #f1f5f9; padding-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+        .form-header h2 { font-size: 20px; color: #1e293b; display: flex; align-items: center; gap: 10px; }
+        .btn-panel { background-color: #6366f1; color: white; padding: 8px 14px; border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+        .alert-box { background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; padding: 14px 18px; border-radius: 10px; font-size: 13px; font-weight: 500; margin-bottom: 20px; display: none; align-items: center; gap: 10px; }
+        .alert-box.visible { display: flex; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; }
+        .form-group { margin-bottom: 18px; }
+        .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #475569; }
+        .form-control { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none; }
+        
+        .aula-mapa-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+        .mapa-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+        .btn-select-all { background: #3b82f6; color: white; border: none; padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .btn-deselect-all { background: #ef4444; color: white; border: none; padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; margin-left: 6px; }
+        .pizarra-top { background: #0f172a; color: white; text-align: center; padding: 8px; border-radius: 6px; font-size: 12px; font-weight: 700; margin-bottom: 20px; letter-spacing: 1px; }
+
+        .columnas-container { display: flex; gap: 15px; justify-content: center; overflow-x: auto; padding-bottom: 15px; }
+        .columna-vert { display: flex; flex-direction: column; gap: 10px; align-items: center; background: white; padding: 12px; border-radius: 10px; border: 1px solid #cbd5e1; min-width: 130px; }
+        .columna-vert h4 { font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 5px; text-transform: uppercase; }
+
+        .carpeta-card { background: white; border: 2px solid #cbd5e1; border-radius: 8px; width: 110px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; transition: 0.2s; cursor: pointer; user-select: none; }
+        .carpeta-card:hover { border-color: #3b82f6; transform: translateY(-2px); }
+        .carpeta-card.seleccionada { border-color: #2563eb; background: #eff6ff; }
+        .carpeta-card.ocupada { border-color: #fca5a5; background: #fef2f2; opacity: 0.7; cursor: not-allowed; }
+        .carpeta-card i { font-size: 16px; color: #64748b; }
+        .carpeta-card.seleccionada i { color: #2563eb; }
+        .carpeta-card.ocupada i { color: #ef4444; }
+        .carpeta-card .lbl-num { font-size: 10px; color: #64748b; font-weight: 600; }
+        .carpeta-card .lbl-codigo { font-size: 12px; font-weight: 700; color: #1e293b; }
+        .chk-hidden { display: none; }
+        .badge-count { background: #e0e7ff; color: #3730a3; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 700; }
+
+        .accesorios-box { background: #fffbeb; border: 1px solid #fef08a; border-radius: 12px; padding: 18px; margin-bottom: 20px; }
+        .accesorios-title { font-size: 14px; font-weight: 700; color: #92400e; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+        .accesorios-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+        .chip-accesorios { display: inline-flex; align-items: center; gap: 8px; background: white; border: 1px solid #fcd34d; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #78350f; cursor: pointer; }
+        .chip-recurso-db { border-color: #60a5fa; background: #eff6ff; color: #1e40af; }
+
+        .btn-submit { width: 100%; background-color: #f59e0b; color: white; border: none; padding: 14px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="form-header">
+            <h2><i class="fa-solid fa-calendar-check" style="color: #f59e0b;"></i> Apartar / Reservar Aula</h2>
+            <div style="display:flex; gap:10px;">
+                <a href="indexaula.php" class="btn-panel"><i class="fa-solid fa-arrow-left"></i> Volver a Aulas</a>
+                <a href="../reportes/panel.php" class="btn-panel" style="background:#3b82f6;"><i class="fa-solid fa-house"></i> Panel Principal</a>
+            </div>
+        </div>
+
+        <div id="ui_alert_box" class="alert-box <?php echo !empty($error) ? 'visible' : ''; ?>">
+            <i class="fa-solid fa-triangle-exclamation" style="font-size:18px;"></i>
+            <span id="ui_alert_text"><?php echo $error; ?></span>
+        </div>
+
+        <form method="POST" action="" onsubmit="return validarFormularioHorario(event)">
+            <div class="grid-2">
+                <div class="form-group">
+                    <label><i class="fa-solid fa-door-open" style="color:#6366f1;"></i> Seleccionar Aula</label>
+                    <select name="id_aula" id="select_aula" class="form-control" onchange="renderizarLaptopsEnPantalla()" required>
+                        <option value="">-- Seleccione el Aula --</option>
+                        <?php if ($res_aulas && mysqli_num_rows($res_aulas) > 0): ?>
+                            <?php while($a = mysqli_fetch_assoc($res_aulas)): ?>
+                                <option value="<?php echo $a['ID_Aula']; ?>" data-capacidad="<?php echo $a['Numero_laptops']; ?>">
+                                    Aula <?php echo htmlspecialchars($a['Numero_aula']); ?> (Capacidad: <?php echo $a['Numero_laptops']; ?>)
+                                </option>
+                            <?php endwhile; ?>
+                        <?php endif; ?>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label><i class="fa-solid fa-user-tie" style="color:#6366f1;"></i> Profesor / Docente</label>
+                    <select name="id_docente" class="form-control" required>
+                        <option value="">-- Seleccione el Profesor --</option>
+                        <?php if ($res_docentes): ?>
+                            <?php while($d = mysqli_fetch_assoc($res_docentes)): ?>
+                                <option value="<?php echo $d['ID_Docente']; ?>"><?php echo htmlspecialchars($d['Nombres_apellidos']); ?></option>
+                            <?php endwhile; ?>
+                        <?php endif; ?>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-3">
+                <div class="form-group">
+                    <label>Turno</label>
+                    <select name="turno" id="select_turno" class="form-control" onchange="ajustarTurnoHoras()">
+                        <option value="Mañana" selected>Mañana (07:00 AM - 12:50 PM)</option>
+                        <option value="Tarde">Tarde (01:00 PM - 06:30 PM)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Hora Inicio</label>
+                    <input type="time" name="hora_inicio" id="hora_inicio" class="form-control" value="07:00" onchange="verificarHorarioEnVivo()" required>
+                </div>
+                <div class="form-group">
+                    <label>Hora Fin</label>
+                    <input type="time" name="hora_fin" id="hora_fin" class="form-control" value="12:50" onchange="verificarHorarioEnVivo()" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label><i class="fa-regular fa-calendar"></i> Fecha de Reserva</label>
+                <input type="date" name="fecha_reserva" id="fecha_reserva" class="form-control" value="<?php echo $fecha_actual; ?>" required>
+            </div>
+
+            <!-- MAPA VISUAL DE CARPETAS -->
+            <div class="aula-mapa-box">
+                <div class="mapa-header">
+                    <div>
+                        <strong style="font-size:14px;"><i class="fa-solid fa-laptop" style="color:#3b82f6;"></i> Seleccionar Laptops a Prestar</strong>
+                        <span class="badge-count" id="lbl_contador">0 seleccionadas</span>
+                    </div>
+                    <div>
+                        <button type="button" class="btn-select-all" onclick="marcarTodasLaptops(true)">Prestar Todas</button>
+                        <button type="button" class="btn-deselect-all" onclick="marcarTodasLaptops(false)">Desmarcar</button>
+                    </div>
+                </div>
+
+                <div class="pizarra-top"><i class="fa-solid fa-chalkboard"></i> PIZARRA / FRENTE DEL AULA</div>
+                <div id="contenedor_columnas" class="columnas-container"></div>
+            </div>
+
+            <!-- ACCESORIOS Y EQUIPOS ADICIONALES -->
+            <div class="accesorios-box">
+                <div class="accesorios-title"><i class="fa-solid fa-plug" style="color:#d97706;"></i> Equipos (Proyectores / Controles TV) y Accesorios Adicionales</div>
+                <div class="accesorios-grid">
+                    <?php if (!empty($lista_accesorios)): ?>
+                        <?php foreach($lista_accesorios as $acc_db): ?>
+                            <label class="chip-accesorios chip-recurso-db">
+                                <input type="checkbox" name="accesorios_recursos[]" value="<?php echo intval($acc_db['ID_Recurso']); ?>">
+                                <?php echo htmlspecialchars($acc_db['Tipo'] . ' N° ' . $acc_db['Codigo']); ?>
+                            </label>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+
+                    <label class="chip-accesorios"><input type="checkbox" name="accesorios_fijos[]" value="Cable HDMI"> Cable HDMI</label>
+                    <label class="chip-accesorios"><input type="checkbox" name="accesorios_fijos[]" value="Adaptador / Conector"> Adaptador / Conector</label>
+                    <label class="chip-accesorios"><input type="checkbox" name="accesorios_fijos[]" value="Extensión / Multitoma"> Extensión / Multitoma</label>
+                    <label class="chip-accesorios"><input type="checkbox" name="accesorios_fijos[]" value="Puntero Láser"> Puntero Láser</label>
+                    <label class="chip-accesorios"><input type="checkbox" name="accesorios_fijos[]" value="Guía / Registro de Aula"> Guía / Registro de Aula</label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Observaciones Adicionales</label>
+                <textarea name="observaciones" class="form-control" rows="2" placeholder="Detalles o notas sobre la reserva..."></textarea>
+            </div>
+
+            <button type="submit" class="btn-submit"><i class="fa-solid fa-bookmark"></i> Confirmar y Guardar Reserva</button>
+        </form>
+    </div>
+
+    <script>
+        const laptopsPorAulaData = <?php echo json_encode($laptops_por_aula); ?>;
+        const todasLasLaptopsData = <?php echo json_encode($todas_las_laptops); ?>;
+
+        function renderizarLaptopsEnPantalla() {
+            let selectAula = document.getElementById('select_aula');
+            let idAula = selectAula.value;
+            let contenedor = document.getElementById('contenedor_columnas');
+            contenedor.innerHTML = "";
+
+            let laptopsAMostrar = [];
+
+            if (idAula && laptopsPorAulaData[idAula] && laptopsPorAulaData[idAula].length > 0) {
+                laptopsAMostrar = laptopsPorAulaData[idAula];
+            } else if (idAula) {
+                let optSeleccionada = selectAula.options[selectAula.selectedIndex];
+                let capacidadAula = parseInt(optSeleccionada.getAttribute('data-capacidad')) || 10;
+                for (let i = 1; i <= capacidadAula; i++) {
+                    laptopsAMostrar.push({ ID_Recurso: 'temp_' + i, Codigo: i, Estado: 'Disponible' });
+                }
+            } else {
+                contenedor.innerHTML = '<div style="color:#94a3b8; font-size:13px; padding:20px;">Por favor selecciona un aula para cargar la clasificación.</div>';
+                actualizarContador();
+                return;
+            }
+
+            let carpetasPorFila = 7;
+            let totalFilas = Math.ceil(laptopsAMostrar.length / carpetasPorFila);
+            let idx = 0;
+
+            for (let f = 1; f <= totalFilas; f++) {
+                let divCol = document.createElement('div');
+                divCol.className = 'columna-vert';
+                let h4 = document.createElement('h4');
+                h4.innerText = f + "° Fila";
+                divCol.appendChild(h4);
+
+                for (let c = 1; c <= carpetasPorFila; c++) {
+                    if (idx >= laptopsAMostrar.length) break;
+
+                    let lap = laptopsAMostrar[idx];
+                    let isDisponible = (lap.Estado === 'Disponible');
+                    
+                    let card = document.createElement('div');
+                    card.className = `carpeta-card ${isDisponible ? '' : 'ocupada'}`;
+                    card.id = `card_lap_${lap.ID_Recurso}`;
+                    
+                    card.innerHTML = `
+                        <input type="checkbox" name="laptops[]" value="${lap.ID_Recurso}" class="chk-laptop chk-hidden" ${isDisponible ? '' : 'disabled'}>
+                        <i class="fa-solid fa-laptop"></i>
+                        <span class="lbl-num">Carpeta ${idx + 1}</span>
+                        <span class="lbl-codigo">N° ${lap.Codigo}</span>
+                    `;
+
+                    if (isDisponible) {
+                        card.onclick = function() {
+                            let chk = card.querySelector('.chk-laptop');
+                            chk.checked = !chk.checked;
+                            actualizarEstadoCard(chk, lap.ID_Recurso);
+                        };
+                    }
+
+                    divCol.appendChild(card);
+                    idx++;
+                }
+                contenedor.appendChild(divCol);
+            }
+            actualizarContador();
+        }
+
+        function actualizarEstadoCard(chk, idRec) {
+            let card = document.getElementById(`card_lap_${idRec}`);
+            if (card) {
+                if (chk.checked) card.classList.add('seleccionada');
+                else card.classList.remove('seleccionada');
+            }
+            actualizarContador();
+        }
+
+        function ajustarTurnoHoras() {
+            let turno = document.getElementById('select_turno').value;
+            let inicio = document.getElementById('hora_inicio');
+            let fin = document.getElementById('hora_fin');
+            if (turno === 'Mañana') { inicio.value = "07:00"; fin.value = "12:50"; }
+            else { inicio.value = "13:00"; fin.value = "18:30"; }
+            verificarHorarioEnVivo();
+        }
+
+        function mostrarError(mensaje) {
+            let box = document.getElementById('ui_alert_box');
+            document.getElementById('ui_alert_text').innerText = mensaje;
+            box.classList.add('visible');
+        }
+
+        function ocultarError() { document.getElementById('ui_alert_box').classList.remove('visible'); }
+
+        function verificarHorarioEnVivo() {
+            let turno = document.getElementById('select_turno').value;
+            let inicio = document.getElementById('hora_inicio').value;
+            let fin = document.getElementById('hora_fin').value;
+
+            if (turno === 'Mañana' && (inicio < "07:00" || fin > "12:50")) {
+                mostrarError("En la Mañana el horario permitido es entre 07:00 AM y 12:50 PM."); return false;
+            } else if (turno === 'Tarde' && (inicio < "13:00" || fin > "18:30")) {
+                mostrarError("En la Tarde el horario permitido es entre 01:00 PM (13:00) y 06:30 PM (18:30)."); return false;
+            }
+            if (inicio >= fin) { mostrarError("La hora de inicio debe ser menor que la hora de fin."); return false; }
+            ocultarError(); return true;
+        }
+        function validarFormularioHorario(e) { if (!verificarHorarioEnVivo()) { e.preventDefault(); return false; } return true; }
+        function marcarTodasLaptops(estado) {
+            let checkboxes = document.querySelectorAll('.chk-laptop:not([disabled])');
+            checkboxes.forEach(chk => {
+                chk.checked = estado;
+                actualizarEstadoCard(chk, chk.value);
+            });
+            actualizarContador();
+        }
+        function actualizarContador() {
+            let marcadas = document.querySelectorAll('.chk-laptop:checked').length;
+            document.getElementById('lbl_contador').innerText = marcadas + " seleccionadas";
+        }
+        window.onload = function() { renderizarLaptopsEnPantalla(); };
+    </script>
+</body>
+</html>
