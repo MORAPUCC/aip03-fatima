@@ -1,6 +1,6 @@
 <?php
 session_start();
-include('../conexion.php');
+include('conexion.php');
 if (isset($_GET['id'])) {
     $id = intval($_GET['id']);
     $sql_check = "SELECT Estado FROM recurso_tecnologico WHERE ID_Recurso = $id";
