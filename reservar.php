@@ -2,7 +2,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 session_start();
-include('../conexion.php');
+include('conexion.php');
 
 $mensaje = "";
 $error = "";
@@ -142,7 +142,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                          VALUES ('$id_aula', '$id_docente', '$fecha_res', '$hora_inicio', '$hora_fin', '$obs_final', 'Apartada')";
 
         if (mysqli_query($conexion, $sql_res_aula)) {
-            header("Location: ../reportes/panel.php?reserva_exito=1");
+            header("Location: panel.php?reserva_exito=1");
             exit();
         } else {
             // Si reserva_aula tuviera otra columna o nombre, respaldo en prestamo marcado como RESERVA_AULA
@@ -150,7 +150,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $sql_resp = "INSERT INTO prestamo (ID_Docente, ID_Aula, Fecha, Hora, Turno, Observaciones, Estado) 
                          VALUES ('$id_docente', '$id_aula', '$fecha_res', '$hora_inicio', '$turno', '$nota_resp', 'Apartado')";
             if (mysqli_query($conexion, $sql_resp)) {
-                header("Location: ../reportes/panel.php?reserva_exito=1");
+                header("Location: panel.php?reserva_exito=1");
                 exit();
             } else {
                 $error = "Error SQL al registrar la reserva: " . mysqli_error($conexion);
@@ -219,7 +219,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <h2><i class="fa-solid fa-calendar-check" style="color: #f59e0b;"></i> Apartar / Reservar Aula</h2>
             <div style="display:flex; gap:10px;">
                 <a href="indexaula.php" class="btn-panel"><i class="fa-solid fa-arrow-left"></i> Volver a Aulas</a>
-                <a href="../reportes/panel.php" class="btn-panel" style="background:#3b82f6;"><i class="fa-solid fa-house"></i> Panel Principal</a>
+                <a href="panel.php" class="btn-panel" style="background:#3b82f6;"><i class="fa-solid fa-house"></i> Panel Principal</a>
             </div>
         </div>
 
