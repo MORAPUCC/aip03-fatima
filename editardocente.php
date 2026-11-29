@@ -1,6 +1,6 @@
 <?php
 session_start();
-include('../conexion.php');
+include('conexion.php');
 $mensaje = "";
 $error = "";
 // Obtener el ID del docente desde la URL
