@@ -2,7 +2,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 session_start();
-include('../conexion.php');
+include('conexion.php');
 $mensaje = "";
 $error = "";
 // ==========================================
@@ -245,9 +245,9 @@ $res_lista_aulas = mysqli_query($conexion, "SELECT * FROM aula ORDER BY Numero_a
 
             <div class="footer-bar">
                 <?php if ($edit_data): ?>
-                    <a href="../aulas/indexaula.php" class="btn-cancelar"><i class="fa-solid fa-xmark"></i> Cancelar Edición</a>
+                    <a href="indexaula.php" class="btn-cancelar"><i class="fa-solid fa-xmark"></i> Cancelar Edición</a>
                 <?php else: ?>
-                    <a href="../reportes/panel.php" class="btn-cancelar"><i class="fa-solid fa-arrow-left"></i> Volver al Panel</a>
+                    <a href="panel.php" class="btn-cancelar"><i class="fa-solid fa-arrow-left"></i> Volver al Panel</a>
                 <?php endif; ?>
                 
                 <button type="submit" class="btn-guardar">
