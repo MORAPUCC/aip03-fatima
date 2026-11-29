@@ -1,6 +1,6 @@
 <?php
 session_start();
-include('../conexion.php');
+include('conexion.php');
 $mensaje = "";
 $error = "";
 $id_recurso = isset($_GET['id']) ? intval($_GET['id']) : 0;
@@ -8,7 +8,6 @@ if ($id_recurso === 0) {
     header("Location: listar.php");
     exit();
 }
-
 // Cargar lista de docentes
 $sql_profesores = "SELECT id_docente, CONCAT(nombres, ' ', apellidos) AS nombre_completo FROM docentes ORDER BY apellidos ASC";
 $res_profesores = mysqli_query($conexion, $sql_profesores);
@@ -19,7 +18,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $caracteristicas = mysqli_real_escape_string($conexion, trim($_POST['caracteristicas']));
     $area            = mysqli_real_escape_string($conexion, trim($_POST['area_referencia']));
     $estado          = mysqli_real_escape_string($conexion, trim($_POST['estado']));
-
     // 1. Actualizar recurso principal
     $sql_update = "UPDATE recurso_tecnologico SET 
                     Codigo = '$codigo',
