@@ -1,6 +1,6 @@
 <?php
 session_start();
-include('../conexion.php');
+include('conexion.php');
 date_default_timezone_set('America/Lima');
 // SINCRONIZACIÓN INTELIGENTE: Mantiene 'Prestado' solo los equipos en préstamos activos O en aulas apartadas activas
 $equipos_en_uso_sql = [];
@@ -462,13 +462,13 @@ $q_cont = mysqli_query($conexion, "SELECT Codigo FROM recurso_tecnologico WHERE 
 <body>
     <header class="navbar">
         <div class="navbar-brand">
-            <img src="../img/logocolegio.png" alt="Logo Colegio" onerror="this.style.display='none'">
+            <img src="logocolegio.png" alt="Logo Colegio" onerror="this.style.display='none'">
             <h1>AIP Fátima — Sistema de Gestión</h1>
         </div>
         <div class="user-info">
-            <img src="../img/imagenvirgen.jpg" alt="Virgen María" class="virgen-logo" onerror="this.style.display='none'">
+            <img src="imagenvirgen.jpg" alt="Virgen María" class="virgen-logo" onerror="this.style.display='none'">
             <span>Usuario: <strong>Administrador</strong></span>
-            <a href="../login.php" style="background-color: #ef4444; color: #ffffff; padding: 6px 14px; border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: 600;">
+            <a href="login.php" style="background-color: #ef4444; color: #ffffff; padding: 6px 14px; border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: 600;">
                 Salir
             </a>
         </div>
@@ -611,7 +611,7 @@ $q_cont = mysqli_query($conexion, "SELECT Codigo FROM recurso_tecnologico WHERE 
                         <span id="tituloCursosFrecuentes"><i class="fa-solid fa-chart-pie" style="color:#f59e0b;"></i> Top 5 Cursos (Semana)</span>
                         <div style="display:flex; gap:5px; align-items:center;">
                             <button type="button" id="btnResetDia" class="btn-reset-dia" onclick="mostrarCursosSemana()">Ver Semana</button>
-                            <a href="../reportes/estadisticas.php" class="btn-ver-mas"><i class="fa-solid fa-chart-pie"></i> Ver más</a>
+                            <a href="estadisticas.php" class="btn-ver-mas"><i class="fa-solid fa-chart-pie"></i> Ver más</a>
                         </div>
                     </div>
                     <div class="hint-click" id="subtituloCursos">Mostrando los 5 más recurrentes de la semana</div>
@@ -633,7 +633,7 @@ $q_cont = mysqli_query($conexion, "SELECT Codigo FROM recurso_tecnologico WHERE 
                                 </button>
                             <?php endif; ?>
                         </span>
-                        <a href="../prestamos/regristrarprestamos.php" class="btn-agregar-mas"><i class="fa-solid fa-plus"></i> Nuevo Préstamo</a>
+                        <a href="regristrarprestamos.php" class="btn-agregar-mas"><i class="fa-solid fa-plus"></i> Nuevo Préstamo</a>
                     </div>
                     <div style="overflow-x: auto;">
                         <table>
@@ -753,7 +753,7 @@ $q_cont = mysqli_query($conexion, "SELECT Codigo FROM recurso_tecnologico WHERE 
                                                     <button type="button" class="btn-nota" title="Agregar Nota" onclick="agregarNotaRapida(<?php echo $id_p; ?>)">
                                                         <i class="fa-solid fa-comment-dots"></i> Nota
                                                     </button>
-                                                    <a href="../prestamos/editarprestamos.php?id=<?php echo $id_p; ?>" class="btn-editar" title="Editar Préstamo">
+                                                    <a href="editarprestamos.php?id=<?php echo $id_p; ?>" class="btn-editar" title="Editar Préstamo">
                                                         <i class="fa-solid fa-pen"></i> Editar
                                                     </a>
                                                 </div>
@@ -774,7 +774,7 @@ $q_cont = mysqli_query($conexion, "SELECT Codigo FROM recurso_tecnologico WHERE 
                 <div class="card-box" style="border-top: 4px solid #10b981;">
                     <div class="card-title">
                         <span><i class="fa-solid fa-chalkboard-user" style="color: #10b981;"></i> Aulas Apartadas / Reservadas</span>
-                        <a href="../aulas/reservar.php" class="btn-agregar-mas" style="background: #10b981;"><i class="fa-solid fa-calendar-plus"></i> Apartar Aula</a>
+                        <a href="reservar.php" class="btn-agregar-mas" style="background: #10b981;"><i class="fa-solid fa-calendar-plus"></i> Apartar Aula</a>
                     </div>
                     <div style="overflow-x: auto;">
                         <table>
@@ -884,35 +884,35 @@ $q_cont = mysqli_query($conexion, "SELECT Codigo FROM recurso_tecnologico WHERE 
                 <div class="menu-group">
                     <div class="menu-header"><i class="fa-solid fa-handshake"></i> Préstamos</div>
                     <div class="menu-links">
-                        <a href="../prestamos/panelprestamos.php">Listado General <i class="fa-solid fa-arrow-right"></i></a>
-                        <a href="../prestamos/regristrarprestamos.php">Registrar Préstamo <i class="fa-solid fa-arrow-right"></i></a>
+                        <a href="panelprestamos.php">Listado General <i class="fa-solid fa-arrow-right"></i></a>
+                        <a href="regristrarprestamos.php">Registrar Préstamo <i class="fa-solid fa-arrow-right"></i></a>
                     </div>
                 </div>
                 <div class="menu-group">
                     <div class="menu-header"><i class="fa-solid fa-chalkboard-user"></i> Aulas</div>
                     <div class="menu-links">
-                        <a href="../aulas/reservar.php"> Apartar Aula <i class="fa-solid fa-arrow-right"></i></a>
-                        <a href="../aulas/indexaula.php"> Regristro de aula <i class="fa-solid fa-arrow-right"></i></a>
+                        <a href="reservar.php"> Apartar Aula <i class="fa-solid fa-arrow-right"></i></a>
+                        <a href="indexaula.php"> Regristro de aula <i class="fa-solid fa-arrow-right"></i></a>
                     </div>
                 </div>
                 <div class="menu-group">
                     <div class="menu-header"><i class="fa-solid fa-laptop"></i> Equipos</div>
                     <div class="menu-links">
-                        <a href="../equipos/listarequipos.php">Inventario General <i class="fa-solid fa-arrow-right"></i></a>
-                        <a href="../equipos/agregarequipos.php">Registrar Recurso <i class="fa-solid fa-arrow-right"></i></a>
+                        <a href="listarequipos.php">Inventario General <i class="fa-solid fa-arrow-right"></i></a>
+                        <a href="agregarequipos.php">Registrar Recurso <i class="fa-solid fa-arrow-right"></i></a>
                     </div>
                 </div>
                 <div class="menu-group">
                     <div class="menu-header"><i class="fa-solid fa-user-tie"></i> Docentes</div>
                     <div class="menu-links">
-                        <a href="../docentes/listardocente.php">Listado Docentes <i class="fa-solid fa-arrow-right"></i></a>
-                        <a href="../docentes/agregardocente.php">Registrar Docente <i class="fa-solid fa-arrow-right"></i></a>
+                        <a href="listardocente.php">Listado Docentes <i class="fa-solid fa-arrow-right"></i></a>
+                        <a href="agregardocente.php">Registrar Docente <i class="fa-solid fa-arrow-right"></i></a>
                     </div>
                 </div>
                 <div class="menu-group">
                     <div class="menu-header"><i class="fa-solid fa-folder-plus"></i> Otros</div>
                     <div class="menu-links">
-                        <a href="../otros/horarios.php">Registro de horario por docente <i class="fa-solid fa-arrow-right"></i></a>
+                        <a href="horarios.php">Registro de horario por docente <i class="fa-solid fa-arrow-right"></i></a>
                     </div>
                 </div>
             </div>
