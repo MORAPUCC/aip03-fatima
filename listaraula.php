@@ -2,8 +2,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 session_start();
-include('../conexion.php');
-
+include('conexion.php');
 $mensaje = "";
 $error = "";
 date_default_timezone_set('America/Lima');
@@ -74,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            header("Location: ../reportes/panel.php?exito_reserva=1");
+            header("Location: panel.php?exito_reserva=1");
             exit();
         } else {
             $error = "Error al guardar la reserva: " . mysqli_error($conexion);
@@ -124,7 +123,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="container">
         <div class="form-header">
             <h2><i class="fa-solid fa-calendar-check" style="color: #f59e0b;"></i> Apartar / Reservar Aula</h2>
-            <a href="../reportes/panel.php" class="btn-panel"><i class="fa-solid fa-house"></i> Volver al Panel</a>
+            <a href="panel.php" class="btn-panel"><i class="fa-solid fa-house"></i> Volver al Panel</a>
         </div>
 
         <?php if (!empty($error)): ?>
