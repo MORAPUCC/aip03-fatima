@@ -1,10 +1,9 @@
 <?php
 session_start();
-include('../conexion.php');
-
+include('conexion.php');
 $id_prestamo = isset($_GET['id']) ? intval($_GET['id']) : 0;
 if ($id_prestamo <= 0) {
-    header("Location: ../reportes/panel.php");
+    header("Location: panel.php");
     exit();
 }
 
@@ -15,12 +14,10 @@ $sql_p = "SELECT p.*, IFNULL(d.Nombres_apellidos, 'TERCERO / VISITANTE') AS Nomb
           WHERE p.ID_Prestamo = '$id_prestamo'";
 $res_p = mysqli_query($conexion, $sql_p);
 $prestamo = mysqli_fetch_assoc($res_p);
-
 if (!$prestamo) {
-    header("Location: ../reportes/panel.php");
+    header("Location: panel.php");
     exit();
 }
-
 // 2. Obtener IDs de equipos actualmente asignados a este préstamo
 $equipos_actuales_ids = [];
 $q_det = mysqli_query($conexion, "SELECT ID_Recurso FROM detalle_prestamo WHERE ID_Prestamo = '$id_prestamo'");
@@ -115,7 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     mysqli_query($conexion, "UPDATE prestamo SET Turno = '$turno_nuevo', Implementos = '$imp_sql', Observaciones = '$obs_sql' WHERE ID_Prestamo = '$id_prestamo'");
 
-    header("Location: ../reportes/panel.php?editado=1");
+    header("Location: panel.php?editado=1");
     exit();
 }
 
@@ -253,7 +250,7 @@ $q_cont = mysqli_query($conexion, "SELECT ID_Recurso, Codigo FROM recurso_tecnol
                 <h2><i class="fa-solid fa-pen-to-square" style="color: #2563eb;"></i> Editar Préstamo</h2>
                 <div class="docente-sub"><i class="fa-solid fa-user-tie"></i> Solicitante: <strong><?php echo htmlspecialchars($prestamo['Nombres_apellidos']); ?></strong></div>
             </div>
-            <a href="../reportes/panel.php" class="btn-volver"><i class="fa-solid fa-arrow-left"></i> Volver al Panel</a>
+            <a href="panel.php" class="btn-volver"><i class="fa-solid fa-arrow-left"></i> Volver al Panel</a>
         </div>
 
         <form method="POST">
@@ -387,7 +384,7 @@ $q_cont = mysqli_query($conexion, "SELECT ID_Recurso, Codigo FROM recurso_tecnol
 
             <div class="footer-btns">
                 <button type="submit" class="btn-guardar"><i class="fa-solid fa-floppy-disk"></i> Guardar Cambios</button>
-                <a href="../reportes/panel.php" class="btn-cancelar">Cancelar</a>
+                <a href="panel.php" class="btn-cancelar">Cancelar</a>
             </div>
         </form>
     </div>
