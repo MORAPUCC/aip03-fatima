@@ -1,5 +1,5 @@
 <?php
-require_once "../conexion.php";
+require_once "conexion.php";
 if (isset($_GET['id'])) {
     $id = intval($_GET['id']);
     $stmt = $conexion->prepare("DELETE FROM docentes WHERE ID_Docente = ?");
@@ -7,6 +7,6 @@ if (isset($_GET['id'])) {
     $stmt->execute();
     $stmt->close();
 }
-header("Location: listar.php?msg=deleted");
+header("Location: listardocente.php?msg=deleted");
 exit();
 ?>
