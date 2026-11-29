@@ -2,7 +2,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 session_start();
-include('../conexion.php');
+include('conexion.php');
 date_default_timezone_set('America/Lima');
 
 // 1. PROCESAR DEVOLUCIÓN
@@ -134,7 +134,7 @@ $res_devueltos = mysqli_query($conexion, $sql_devueltos);
             <h2><i class="fa-solid fa-list-check" style="color: #4f46e5;"></i> Listado General de Préstamos</h2>
             <div class="acciones">
                 <a href="regristrarprestamos.php" class="btn btn-nuevo"><i class="fa-solid fa-plus"></i> Nuevo Préstamo</a>
-                <a href="../reportes/panel.php" class="btn btn-home"><i class="fa-solid fa-house"></i> Panel Principal</a>
+                <a href="panel.php" class="btn btn-home"><i class="fa-solid fa-house"></i> Panel Principal</a>
             </div>
         </div>
 
