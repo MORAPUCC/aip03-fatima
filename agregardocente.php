@@ -1,6 +1,6 @@
 <?php
 session_start();
-include('../conexion.php');
+include('conexion.php');
 $mensaje = "";
 $error = "";
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {$id_docente = mysqli_real_escape_string($conexion, trim($_POST['id_docente']));
@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {$id_docente = mysqli_real_escape_str
             <h2><i class="fa-solid fa-user-plus" style="color: #10b981;"></i> Registrar Nuevo Docente</h2>
             <div class="header-acciones">
                 <a href="listardocente.php" class="btn-accion"><i class="fa-solid fa-list"></i> Ver Listado</a>
-                <a href="../reportes/panel.php" class="btn-accion btn-secondary"><i class="fa-solid fa-house"></i> Panel Principal</a>
+                <a href="panel.php" class="btn-accion btn-secondary"><i class="fa-solid fa-house"></i> Panel Principal</a>
             </div>
         </div>
         <?php if (!empty($error)): ?>
