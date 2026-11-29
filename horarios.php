@@ -4,8 +4,8 @@ ini_set('display_errors', 1);
 session_start();
 
 // Verificar ruta de conexión
-if (file_exists('../conexion.php')) {
-    include('../conexion.php');
+if (file_exists('conexion.php')) {
+    include('conexion.php');
 } elseif (file_exists('conexion.php')) {
     include('conexion.php');
 } else {
@@ -376,7 +376,7 @@ if ($turno_sel === 'Mañana') {
 
         <div class="header-title">
             <h1><i class="fa-solid fa-calendar-days"></i> Registro de Horario por Docente</h1>
-            <a href="../reportes/panel.php" class="btn-top"><i class="fa-solid fa-arrow-left"></i> Volver al Panel</a>
+            <a href="panel.php" class="btn-top"><i class="fa-solid fa-arrow-left"></i> Volver al Panel</a>
         </div>
 
         <form method="GET" action="horarios.php" id="form_filtro">
