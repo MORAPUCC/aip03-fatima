@@ -1,6 +1,6 @@
 <?php
 session_start();
-include('../conexion.php');
+include('conexion.php');
 // 1. OBTENER TOTALES GENERALES PARA LAS TARJETAS (KPIs)
 $sql_totales = "SELECT Tipo, COUNT(*) as total FROM recurso_tecnologico GROUP BY Tipo";
 $res_totales = mysqli_query($conexion, $sql_totales);
@@ -156,7 +156,7 @@ if ($resultado && mysqli_num_rows($resultado) > 0) {
                         <a href="mantenimiento_laptops.php" class="btn-maint"><i class="fa-solid fa-laptop-medical"></i> Mantenimiento Laptops</a>
                     <?php endif; ?>
 
-                    <a href="../reportes/panel.php" class="btn-panel"><i class="fa-solid fa-house"></i> Panel</a>
+                    <a href="panel.php" class="btn-panel"><i class="fa-solid fa-house"></i> Panel</a>
                 </div>
             </div>
 
