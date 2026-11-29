@@ -1,9 +1,7 @@
 <?php
 session_start();
-include('../conexion.php');
-
+include('conexion.php');
 $error = "";
-
 // Cargar la lista de profesores para el desplegable de laptops
 $sql_profesores = "SELECT id_docente, CONCAT(nombres, ' ', apellidos) AS nombre_completo FROM docentes ORDER BY apellidos ASC";
 $res_profesores = mysqli_query($conexion, $sql_profesores);
@@ -78,9 +76,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="container">
         <div class="header-actions">
             <h2><i class="fa-solid fa-plus-circle" style="color: #4f46e5;"></i> Registrar Nuevo Recurso</h2>
-            <a href="../reportes/panel.php" class="btn-panel"><i class="fa-solid fa-house"></i> Panel</a>
+            <a href="panel.php" class="btn-panel"><i class="fa-solid fa-house"></i> Panel</a>
         </div>
-
         <?php if (!empty($error)): ?>
             <div class="alert"><i class="fa-solid fa-triangle-exclamation"></i> <?php echo $error; ?></div>
         <?php endif; ?>
@@ -101,7 +98,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <input type="text" name="codigo" class="form-control" placeholder="Ej: 01, LAP-12, PROY-03" required>
                 </div>
             </div>
-
             <!-- Campo dinámico según tipo de equipo -->
             <div class="grid-2">
                 <!-- Para Laptops -->
@@ -109,7 +105,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <label>Ubicación / Área de Referencia</label>
                     <input type="text" name="area_referencia" class="form-control" placeholder="Ej: AIP PRESTACIÓN, Biblioteca">
                 </div>
-
                 <!-- Para Proyectores: Desplegable de Cursos -->
                 <div class="form-group" id="grupo_proyector_curso" style="display: none;">
                     <label>Curso / Asignatura Destinado *</label>
@@ -126,7 +121,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <option value="Otros">Otros</option>
                     </select>
                 </div>
-
                 <div class="form-group">
                     <label>Estado Inicial</label>
                     <select name="estado" class="form-control">
@@ -135,16 +129,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </select>
                 </div>
             </div>
-
             <div class="form-group">
                 <label>Marca y Características</label>
                 <input type="text" name="caracteristicas" class="form-control" placeholder="Ej: Marca Lenovo, Epson, LG / Con cable HDMI y cargador">
             </div>
-
             <!-- Campos exclusivos para Laptop -->
             <div id="seccion_laptop" class="box-laptop">
                 <h4 style="font-size: 14px; color: #4338ca; margin-bottom: 10px;"><i class="fa-solid fa-laptop"></i> Configuración Asignación Laptop</h4>
-                
                 <div class="grid-2">
                     <div class="form-group">
                         <label>¿Asignada a un docente fijo?</label>
@@ -168,13 +159,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         </select>
                     </div>
                 </div>
-
                 <div class="form-group">
                     <label>Accesorios Asignados (Opcional)</label>
                     <input type="text" name="accesorios" class="form-control" placeholder="Ej: Cargador original, Mouse, Funda">
                 </div>
             </div>
-
             <button type="submit" class="btn-save"><i class="fa-solid fa-floppy-disk"></i> Guardar Recurso</button>
         </form>
     </div>
@@ -185,15 +174,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             var boxLaptop = document.getElementById('seccion_laptop');
             var areaLaptop = document.getElementById('grupo_laptop_area');
             var cursoProyector = document.getElementById('grupo_proyector_curso');
-
             // Laptop
             boxLaptop.style.display = (tipo === 'Laptop') ? 'block' : 'none';
             areaLaptop.style.display = (tipo === 'Laptop') ? 'block' : 'none';
-
             // Proyector
             cursoProyector.style.display = (tipo === 'Proyector') ? 'block' : 'none';
         }
-
         function toggleProfesorField() {
             var predet = document.getElementById('es_predeterminado').value;
             var profBox = document.getElementById('grupo_profesor');
