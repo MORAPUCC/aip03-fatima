@@ -2,7 +2,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 session_start();
-include('../conexion.php');
+include('conexion.php');
 $mensaje = "";
 $error = "";
 date_default_timezone_set('America/Lima');
@@ -13,7 +13,6 @@ $turno_actual = (intval(date('H')) >= 13) ? 'Tarde' : 'Mañana';
 // 1. Obtener lista de docentes con su Area/curso por defecto
 $sql_docentes = "SELECT ID_Docente, Nombres_apellidos, `Area/curso` FROM docentes ORDER BY Nombres_apellidos ASC";
 $res_docentes = mysqli_query($conexion, $sql_docentes);
-
 // 1.1 Detectar docentes que ya tienen un préstamo activo (Pendiente o Apartado)
 $prestamos_activos_docentes = [];
 $q_act_doc = mysqli_query($conexion, "SELECT p.ID_Prestamo, p.ID_Docente, p.Estado, p.Observaciones 
@@ -36,7 +35,6 @@ if ($q_act_doc) {
         }
     }
 }
-
 // 2. Obtener todos los horarios registrados de docentes
 $horarios_docentes = [];
 $q_horarios = mysqli_query($conexion, "SELECT ID_Docente, Turno, Dia_Semana, Numero_Hora, Seccion FROM horario_docente");
@@ -186,7 +184,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mysqli_query($conexion, "UPDATE recurso_tecnologico SET Estado = 'Prestado' WHERE ID_Recurso = '$id_rec'");
             }
 
-            header("Location: ../reportes/panel.php?exito=1");
+            header("Location: panel.php?exito=1");
             exit();
         } else {
             $error = "Error al registrar el préstamo: " . mysqli_error($conexion);
@@ -267,8 +265,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="form-header">
             <h2><i class="fa-solid fa-handshake-angle" style="color: #4f46e5;"></i> Registrar Nuevo Préstamo</h2>
             <div class="header-acciones">
-                <a href="../prestamos/panelprestamos.php" class="btn-panel"><i class="fa-solid fa-list"></i> Listado de Préstamos</a>
-                <a href="../reportes/panel.php" class="btn-panel btn-principal-custom"><i class="fa-solid fa-house"></i> Panel Principal</a>
+                <a href="panelprestamos.php" class="btn-panel"><i class="fa-solid fa-list"></i> Listado de Préstamos</a>
+                <a href="panel.php" class="btn-panel btn-principal-custom"><i class="fa-solid fa-house"></i> Panel Principal</a>
             </div>
         </div>
 
