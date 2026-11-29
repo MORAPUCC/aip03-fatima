@@ -24,7 +24,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $_SESSION['usuario_nombre'] = $fila['Usuario'];
                 $_SESSION['usuario_rol'] = $fila['Rol'];
 
-                header("Location: reportes/panel.php");
+                header("Location: panel.php");
                 exit();
             } else {
                 $error = "Contraseña incorrecta.";
@@ -270,7 +270,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <body>
     <div class="login-card">
         <div class="logo-wrapper">
-            <img src="img/logocolegio.png" alt="Logo Colegio" class="school-logo" onerror="this.style.display='none'">
+            <img src="logocolegio.png" alt="Logo Colegio" class="school-logo" onerror="this.style.display='none'">
         </div>
         <span class="badge-aip">Aula de Innovación Pedagógica</span>
         <h2>AIP Fátima</h2>
