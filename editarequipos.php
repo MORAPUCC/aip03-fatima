@@ -93,9 +93,9 @@ if (!$equipo) {
 <body>
     <div class="container">
         <div class="header-actions">
-        <h2><i class="fa-solid fa-pen-to-square" style="color: #f59e0b;"></i> Editar Recurso</h2> 
-    <a href="listarequipos.php" class="btn-panel"><i class="fa-solid fa-arrow-left"></i> Volver</a>
-    </div>
+            <h2><i class="fa-solid fa-pen-to-square" style="color: #f59e0b;"></i> Editar Recurso</h2> 
+            <a href="listarequipos.php" class="btn-panel"><i class="fa-solid fa-arrow-left"></i> Volver</a>
+        </div>
         <?php if (!empty($error)): ?>
             <div class="alert"><i class="fa-solid fa-triangle-exclamation"></i> <?php echo $error; ?></div>
         <?php endif; ?>
@@ -104,7 +104,7 @@ if (!$equipo) {
             <div class="grid-2">
                 <div class="form-group">
                     <label>Código del Equipo *</label>
-                    <input type="text" name="codigo" class="form-control" value="<?php echo htmlspecialchars($equipo['Codigo']); ?>" required>
+                    <input type="text" name="codigo" class="form-control" value="<?php echo htmlspecialchars($equipo['Codigo'] ?? ''); ?>" required>
                 </div>
                 <div class="form-group">
                     <label>Tipo de Recurso *</label>
@@ -118,7 +118,7 @@ if (!$equipo) {
             <div class="grid-2">
                 <div class="form-group">
                     <label>Área de Referencia / Ubicación</label>
-                    <input type="text" name="area_referencia" class="form-control" value="<?php echo htmlspecialchars($equipo['Area_referencia']); ?>">
+                    <input type="text" name="area_referencia" class="form-control" value="<?php echo htmlspecialchars($equipo['Area_referencia'] ?? ''); ?>">
                 </div>
                 <div class="form-group">
                     <label>Estado</label>
@@ -132,7 +132,7 @@ if (!$equipo) {
 
             <div class="form-group">
                 <label>Características / Descripción</label>
-                <input type="text" name="caracteristicas" class="form-control" value="<?php echo htmlspecialchars($equipo['Caracteristicas']); ?>">
+                <input type="text" name="caracteristicas" class="form-control" value="<?php echo htmlspecialchars($equipo['Caracteristicas'] ?? ''); ?>">
             </div>
 
             <!-- Campos específicos para Laptop -->
