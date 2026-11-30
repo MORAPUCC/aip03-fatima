@@ -124,23 +124,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($valido) {
         // 1. Marcar laptops seleccionadas como Prestado y recopilar sus códigos/numeración
+      // 1. Marcar laptops seleccionadas como Prestado y recopilar sus códigos/numeración
         $ids_laptops_validos = [];
         $codigos_laptops_txt = [];
 
         foreach ($laptops_seleccionadas as $id_lap) {
-            $id_l = intval($id_lap);
-            if ($id_l > 0) {
-                // Verificar que siga disponible antes de prestar
-                $q_lap = mysqli_query($conexion, "SELECT Codigo, Estado FROM recurso_tecnologico WHERE ID_Recurso = '$id_l'");
-                if ($q_lap && $r_lap = mysqli_fetch_assoc($q_lap)) {
-                    if ($r_lap['Estado'] === 'Disponible') {
-                        $ids_laptops_validos[] = $id_l;
-                        $codigos_laptops_txt[] = "N° " . $r_lap['Codigo'];
-                        mysqli_query($conexion, "UPDATE recurso_tecnologico SET Estado = 'Prestado' WHERE ID_Recurso = '$id_l'");
+            if (strpos($id_lap, 'temp_') === 0) {
+                // Carpeta temporal (aula sin laptops vinculadas en BD): crearla como Prestado para llevar control real
+                $num_temp = mysqli_real_escape_string($conexion, str_replace('temp_', '', $id_lap));
+                $cod_nuevo = "A" . $id_aula . "-L" . $num_temp;
+                mysqli_query($conexion, "INSERT INTO recurso_tecnologico (Codigo, Tipo, Estado, ID_Aula) VALUES ('$cod_nuevo', 'Laptop', 'Prestado', '$id_aula')");
+                $nuevo_id = mysqli_insert_id($conexion);
+                if ($nuevo_id > 0) {
+                    $ids_laptops_validos[] = $nuevo_id;
+                }
+                $codigos_laptops_txt[] = "N° " . $num_temp;
+            } else {
+                $id_l = intval($id_lap);
+                if ($id_l > 0) {
+                    $q_lap = mysqli_query($conexion, "SELECT Codigo, Estado FROM recurso_tecnologico WHERE ID_Recurso = '$id_l'");
+                    if ($q_lap && $r_lap = mysqli_fetch_assoc($q_lap)) {
+                        if ($r_lap['Estado'] === 'Disponible') {
+                            $ids_laptops_validos[] = $id_l;
+                            $codigos_laptops_txt[] = "N° " . $r_lap['Codigo'];
+                            mysqli_query($conexion, "UPDATE recurso_tecnologico SET Estado = 'Prestado' WHERE ID_Recurso = '$id_l'");
+                        }
                     }
                 }
             }
         }
+
+        // 3. Construir texto con la numeración exacta de las laptops (usar count de códigos)
+        $cant_laps = count($codigos_laptops_txt);
 
         // 2. Marcar recursos tecnológicos adicionales (Proyectores, Controles TV) como Prestado
         $nombres_equipos_extra = [];
