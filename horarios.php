@@ -3,10 +3,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', 1);
 session_start();
 
-// Verificar ruta de conexión
 if (file_exists('conexion.php')) {
-    include('conexion.php');
-} elseif (file_exists('conexion.php')) {
     include('conexion.php');
 } else {
     die("Error: No se encontró el archivo conexion.php");
@@ -14,6 +11,30 @@ if (file_exists('conexion.php')) {
 
 $mensaje = "";
 $error = "";
+
+// ==========================================
+// DEFINICIÓN DE PARÁMETROS VÁLIDOS DE SECCIÓN
+// ==========================================
+function generarOpcionesValidas() {
+    $opciones = [];
+    // 1°, 2° y 3°: A hasta L
+    foreach ([1, 2, 3] as $grado) {
+        foreach (range('A', 'L') as $sec) {
+            $opciones[] = $grado . $sec;
+        }
+    }
+    // 4° y 5°: A hasta J
+    foreach ([4, 5] as $grado) {
+        foreach (range('A', 'J') as $sec) {
+            $opciones[] = $grado . $sec;
+        }
+    }
+    // Códigos institucionales que aparecen en los horarios docentes
+    $especiales = ['AP', 'AE', 'TC', 'RE'];
+    return array_merge($opciones, $especiales);
+}
+
+$opciones_validas = generarOpcionesValidas();
 
 // Cargar la lista de profesores
 $q_docentes = mysqli_query($conexion, "SELECT * FROM docentes");
@@ -23,6 +44,7 @@ if (!$q_docentes) {
 
 $docente_sel = isset($_GET['id_docente']) ? intval($_GET['id_docente']) : 0;
 $turno_sel = isset($_GET['turno']) ? $_GET['turno'] : 'Tarde';
+
 // Consultar qué turnos ya tienen horario registrado para cada docente
 $turnos_por_docente = [];
 $q_turnos_doc = mysqli_query($conexion, "SELECT ID_Docente, Turno, COUNT(*) AS total FROM horario_docente WHERE TRIM(Seccion) != '' GROUP BY ID_Docente, Turno");
@@ -37,7 +59,7 @@ if ($q_turnos_doc) {
     }
 }
 $tiene_horario_registrado = ($docente_sel > 0 && !empty($turnos_por_docente[$docente_sel]));
-// Si se eligió un docente sin forzar turno manual, abrir automáticamente su turno registrado
+
 if ($docente_sel > 0 && !isset($_GET['turno_manual']) && $tiene_horario_registrado) {
     $turnos_del_doc = $turnos_por_docente[$docente_sel];
     if (!in_array($turno_sel, $turnos_del_doc)) {
@@ -45,32 +67,52 @@ if ($docente_sel > 0 && !isset($_GET['turno_manual']) && $tiene_horario_registra
     }
 }
 
-// GUARDAR HORARIO DOCENTE EN BASE DE DATOS
+// GUARDAR HORARIO DOCENTE EN BASE DE DATOS (CON VALIDACIÓN ESTRICTA)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_horario'])) {
     $id_docente_post = intval($_POST['id_docente']);
-    $turno_post = $_POST['turno'];
-    $tiene_horario_registrado = true;
-    $turnos_por_docente[$docente_sel] = [$turno_sel];
+    $turno_post = mysqli_real_escape_string($conexion, $_POST['turno']);
     $matriz_horario = isset($_POST['horario']) ? $_POST['horario'] : [];
 
     if ($id_docente_post > 0) {
-        // Limpiar horario previo del docente para este turno
-        mysqli_query($conexion, "DELETE FROM horario_docente WHERE ID_Docente = '$id_docente_post' AND Turno = '$turno_post'");
+        $errores_celdas = [];
+        $registros_limpios = [];
 
-        // Registrar cada bloque con su sección
         foreach ($matriz_horario as $dia => $horas) {
             foreach ($horas as $num_hora => $seccion) {
-                $sec_clean = trim($seccion);
-                if (!empty($sec_clean)) {
-                    $num_h_int = intval($num_hora);
-                    mysqli_query($conexion, "INSERT INTO horario_docente (ID_Docente, Turno, Dia_Semana, Numero_Hora, Seccion) 
-                                             VALUES ('$id_docente_post', '$turno_post', '$dia', '$num_h_int', '$sec_clean')");
+                // Limpiar espacios y convertir a mayúsculas
+                $sec_clean = strtoupper(preg_replace('/\s+/', '', trim($seccion)));
+                if ($sec_clean !== '') {
+                    // Verificar si cumple los parámetros (1-3: A-L, 4-5: A-J, o AP/AE/TC/RE)
+                    if (!in_array($sec_clean, $opciones_validas, true)) {
+                        $errores_celdas[] = "$dia ({$num_hora}° hora): '$sec_clean'";
+                    } else {
+                        $registros_limpios[] = [
+                            'dia' => mysqli_real_escape_string($conexion, $dia),
+                            'hora' => intval($num_hora),
+                            'seccion' => mysqli_real_escape_string($conexion, $sec_clean)
+                        ];
+                    }
                 }
             }
         }
-        $mensaje = "¡El horario del docente se ha guardado exitosamente!";
-        $docente_sel = $id_docente_post;
-        $turno_sel = $turno_post;
+
+        if (!empty($errores_celdas)) {
+            $error = "Se encontraron valores no permitidos: " . implode(", ", $errores_celdas) . ". Solo se permite 1° a 3° (A-L), 4° a 5° (A-J) o AP, AE, TC, RE.";
+            $docente_sel = $id_docente_post;
+            $turno_sel = $_POST['turno'];
+        } else {
+            mysqli_query($conexion, "DELETE FROM horario_docente WHERE ID_Docente = '$id_docente_post' AND Turno = '$turno_post'");
+
+            foreach ($registros_limpios as $reg) {
+                mysqli_query($conexion, "INSERT INTO horario_docente (ID_Docente, Turno, Dia_Semana, Numero_Hora, Seccion) 
+                                         VALUES ('$id_docente_post', '$turno_post', '{$reg['dia']}', '{$reg['hora']}', '{$reg['seccion']}')");
+            }
+            $mensaje = "¡El horario del docente se ha guardado exitosamente!";
+            $docente_sel = $id_docente_post;
+            $turno_sel = $_POST['turno'];
+            $tiene_horario_registrado = true;
+            $turnos_por_docente[$docente_sel] = [$turno_sel];
+        }
     }
 }
 
@@ -81,14 +123,13 @@ if ($docente_sel > 0) {
     if ($q_h) {
         while ($r = mysqli_fetch_assoc($q_h)) {
             $key = $r['Dia_Semana'] . '_' . $r['Numero_Hora'];
-            $horario_map[$key] = $r['Seccion'];
+            $horario_map[$key] = strtoupper(trim($r['Seccion']));
         }
     }
 }
 
 $dias = ['Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes'];
 
-// Definición de Horas Pedagógicas exactas por Turno (Mañana ajustado receso a las 10:25)
 if ($turno_sel === 'Mañana') {
     $horas_bloques = [
         1 => '1° Hora (07:00 - 07:45)',
@@ -110,7 +151,6 @@ if ($turno_sel === 'Mañana') {
         7 => '7° Hora (5:55 - 6:40)'
     ];
 }
-
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -120,8 +160,6 @@ if ($turno_sel === 'Mañana') {
     <title>Asignación de Horarios - AIP Fátima</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <!-- Select2 CSS para el buscador -->
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 
     <style>
@@ -145,12 +183,11 @@ if ($turno_sel === 'Mañana') {
             box-shadow: 0 8px 25px rgba(15, 23, 42, 0.06); 
             border: 1px solid #e2e8f0; 
         }
-        
         .header-title { 
             display: flex; 
             justify-content: space-between; 
             align-items: center; 
-            margin-bottom: 25px; 
+            margin-bottom: 20px; 
             border-bottom: 2px solid #f1f5f9; 
             padding-bottom: 18px; 
             flex-wrap: wrap;
@@ -181,6 +218,28 @@ if ($turno_sel === 'Mañana') {
         }
         .btn-top:hover { background: #4338ca; }
 
+        .parametros-banner {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e40af;
+            padding: 12px 18px;
+            border-radius: 10px;
+            font-size: 13.5px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+        }
+        .param-badge {
+            background: #ffffff;
+            border: 1px solid #93c5fd;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-weight: 700;
+            color: #1d4ed8;
+        }
+
         .selector-box { 
             display: flex; 
             gap: 24px; 
@@ -201,7 +260,6 @@ if ($turno_sel === 'Mañana') {
             margin-bottom: 8px; 
         }
         
-        /* Select2 Estilo Claro y Grande */
         .select2-container { width: 100% !important; }
         .select2-container--default .select2-selection--single {
             background-color: #ffffff !important;
@@ -210,12 +268,6 @@ if ($turno_sel === 'Mañana') {
             height: 48px !important;
             display: flex !important;
             align-items: center !important;
-            transition: 0.2s;
-        }
-        .select2-container--default.select2-container--focus .select2-selection--single,
-        .select2-container--default.select2-container--open .select2-selection--single {
-            border-color: #4f46e5 !important;
-            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12) !important;
         }
         .select2-container--default .select2-selection--single .select2-selection__rendered {
             color: #0f172a !important;
@@ -226,31 +278,6 @@ if ($turno_sel === 'Mañana') {
         .select2-container--default .select2-selection--single .select2-selection__arrow {
             height: 46px !important;
             right: 10px !important;
-        }
-        .select2-dropdown {
-            background-color: #ffffff !important;
-            border: 1.5px solid #cbd5e1 !important;
-            border-radius: 9px !important;
-            color: #1e293b !important;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1) !important;
-        }
-        .select2-search__field {
-            background-color: #f8fafc !important;
-            color: #0f172a !important;
-            border: 1px solid #cbd5e1 !important;
-            border-radius: 7px !important;
-            padding: 9px 12px !important;
-            font-size: 14.5px !important;
-        }
-        .select2-results__option { 
-            font-size: 14.5px !important; 
-            padding: 10px 14px !important; 
-            color: #334155 !important;
-        }
-        .select2-container--default .select2-results__option--highlighted[aria-selected] {
-            background-color: #eef2ff !important;
-            color: #4f46e5 !important;
-            font-weight: 700 !important;
         }
 
         .select-turno { 
@@ -266,9 +293,7 @@ if ($turno_sel === 'Mañana') {
             height: 48px; 
             cursor: pointer;
         }
-        .select-turno:focus { border-color: #4f46e5; }
 
-        /* Tabla de Horario Amplia */
         table { 
             width: 100%; 
             border-collapse: collapse; 
@@ -285,7 +310,6 @@ if ($turno_sel === 'Mañana') {
             text-transform: uppercase; 
             border: 1px solid #cbd5e1; 
             text-align: center; 
-            letter-spacing: 0.5px;
         }
         td { 
             padding: 12px 10px; 
@@ -336,12 +360,22 @@ if ($turno_sel === 'Mañana') {
         .input-sec::placeholder {
             color: #94a3b8;
             font-weight: 500;
-            font-size: 13.5px;
+            font-size: 13px;
         }
         .input-sec:focus { 
             border-color: #2563eb; 
             background: #eff6ff; 
             box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        .input-sec.invalido {
+            border-color: #ef4444 !important;
+            background: #fef2f2 !important;
+            color: #b91c1c !important;
+        }
+        .input-sec.especial {
+            background: #f0fdf4;
+            border-color: #86efac;
+            color: #15803d;
         }
 
         .btn-guardar { 
@@ -363,7 +397,7 @@ if ($turno_sel === 'Mañana') {
         }
         .btn-guardar:hover { background: #059669; transform: translateY(-1px); }
 
-        .alert { padding: 15px; border-radius: 10px; font-weight: 600; font-size: 15px; width: 100%; text-align: center; margin-bottom: 22px; }
+        .alert { padding: 15px; border-radius: 10px; font-weight: 600; font-size: 14.5px; width: 100%; text-align: center; margin-bottom: 22px; }
         .alert-success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
         .alert-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
     </style>
@@ -373,10 +407,19 @@ if ($turno_sel === 'Mañana') {
     <div class="main-card">
         <?php if (!empty($mensaje)): ?><div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <?php echo $mensaje; ?></div><?php endif; ?>
         <?php if (!empty($error)): ?><div class="alert alert-danger"><i class="fa-solid fa-triangle-exclamation"></i> <?php echo $error; ?></div><?php endif; ?>
+        <div id="alerta_js" class="alert alert-danger" style="display:none;"></div>
 
         <div class="header-title">
             <h1><i class="fa-solid fa-calendar-days"></i> Registro de Horario por Docente</h1>
             <a href="panel.php" class="btn-top"><i class="fa-solid fa-arrow-left"></i> Volver al Panel</a>
+        </div>
+
+        <!-- LEYENDA DE PARÁMETROS PERMITIDOS -->
+        <div class="parametros-banner">
+            <span><i class="fa-solid fa-shield-halved"></i> <strong>Parámetros permitidos:</strong></span>
+            <span>1°, 2° y 3° Grado: <span class="param-badge">A hasta L</span> (Ej: 1A, 2L, 3K)</span>
+            <span>4° y 5° Grado: <span class="param-badge">A hasta J</span> (Ej: 4A, 5J)</span>
+            <span>Códigos: <span class="param-badge">AP / AE / TC / RE</span></span>
         </div>
 
         <form method="GET" action="horarios.php" id="form_filtro">
@@ -415,6 +458,7 @@ if ($turno_sel === 'Mañana') {
 
                 <div>
                     <label><i class="fa-solid fa-clock"></i> Turno:</label>
+                    <input type="hidden" name="turno_manual" value="1">
                     <select name="turno" class="select-turno" onchange="document.getElementById('form_filtro').submit()">
                         <option value="Tarde" <?php echo $turno_sel == 'Tarde' ? 'selected' : ''; ?>>Turno Tarde (1:05 PM - 6:40 PM)</option>
                         <option value="Mañana" <?php echo $turno_sel == 'Mañana' ? 'selected' : ''; ?>>Turno Mañana (7:00 AM - 12:40 PM)</option>
@@ -423,8 +467,15 @@ if ($turno_sel === 'Mañana') {
             </div>
         </form>
 
+        <!-- LISTA AUTOCOMPLETADA DE SECCIONES Y CÓDIGOS VÁLIDOS -->
+        <datalist id="lista_secciones_validas">
+            <?php foreach($opciones_validas as $op): ?>
+                <option value="<?php echo $op; ?>">
+            <?php endforeach; ?>
+        </datalist>
+
         <?php if ($docente_sel > 0): ?>
-            <form method="POST" action="horarios.php?id_docente=<?php echo $docente_sel; ?>&turno=<?php echo urlencode($turno_sel); ?>">
+            <form method="POST" action="horarios.php?id_docente=<?php echo $docente_sel; ?>&turno=<?php echo urlencode($turno_sel); ?>" onsubmit="return validarTablaCompleta(event)">
                 <input type="hidden" name="guardar_horario" value="1">
                 <input type="hidden" name="id_docente" value="<?php echo $docente_sel; ?>">
                 <input type="hidden" name="turno" value="<?php echo htmlspecialchars($turno_sel); ?>">
@@ -449,9 +500,18 @@ if ($turno_sel === 'Mañana') {
                                     <?php 
                                         $key = $dia . '_' . $num_h; 
                                         $val = isset($horario_map[$key]) ? $horario_map[$key] : '';
+                                        $es_esp = in_array($val, ['AP', 'AE', 'TC', 'RE']);
                                     ?>
                                     <td>
-                                        <input type="text" class="input-sec" name="horario[<?php echo $dia; ?>][<?php echo $num_h; ?>]" value="<?php echo htmlspecialchars($val); ?>" placeholder="Ej: 1A">
+                                        <input type="text" 
+                                               list="lista_secciones_validas"
+                                               class="input-sec <?php echo $es_esp ? 'especial' : ''; ?>" 
+                                               name="horario[<?php echo $dia; ?>][<?php echo $num_h; ?>]" 
+                                               value="<?php echo htmlspecialchars($val); ?>" 
+                                               maxlength="3"
+                                               placeholder="1A-5J"
+                                               oninput="validarCeldaEnVivo(this)"
+                                               onblur="validarCeldaEnVivo(this)">
                                     </td>
                                 <?php endforeach; ?>
                             </tr>
@@ -480,15 +540,64 @@ if ($turno_sel === 'Mañana') {
         <?php endif; ?>
     </div>
 
-    <!-- Scripts de jQuery y Select2 -->
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script>
+        const OPCIONES_VALIDAS = new Set(<?php echo json_encode($opciones_validas); ?>);
+        const CODIGOS_ESPECIALES = new Set(['AP', 'AE', 'TC', 'RE']);
+
+        function validarCeldaEnVivo(input) {
+            let val = input.value.replace(/\s+/g, '').toUpperCase();
+            input.value = val;
+
+            input.classList.remove('invalido', 'especial');
+
+            if (val === '') {
+                return true;
+            }
+
+            if (OPCIONES_VALIDAS.has(val)) {
+                if (CODIGOS_ESPECIALES.has(val)) {
+                    input.classList.add('especial');
+                }
+                return true;
+            } else {
+                input.classList.add('invalido');
+                return false;
+            }
+        }
+
+        function validarTablaCompleta(e) {
+            let inputs = document.querySelectorAll('.input-sec');
+            let errores = [];
+
+            inputs.forEach(inp => {
+                if (!validarCeldaEnVivo(inp)) {
+                    errores.push(inp.value);
+                }
+            });
+
+            let alertaJs = document.getElementById('alerta_js');
+            if (errores.length > 0) {
+                e.preventDefault();
+                alertaJs.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Hay casillas marcadas en rojo con valores no permitidos (<strong>${errores.join(', ')}</strong>). Solo se acepta: <strong>1° a 3° (A hasta L)</strong>, <strong>4° a 5° (A hasta J)</strong> o <strong>AP, AE, TC, RE</strong>.`;
+                alertaJs.style.display = 'block';
+                alertaJs.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return false;
+            }
+
+            alertaJs.style.display = 'none';
+            return true;
+        }
+
         $(document).ready(function() {
             $('#select_docente').select2({
                 placeholder: "-- Escribe apellido o nombre --",
                 allowClear: true
             });
+
+            // Validar celdas precargadas al abrir
+            document.querySelectorAll('.input-sec').forEach(inp => validarCeldaEnVivo(inp));
         });
     </script>
 </body>
