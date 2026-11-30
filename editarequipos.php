@@ -5,7 +5,7 @@ $mensaje = "";
 $error = "";
 $id_recurso = isset($_GET['id']) ? intval($_GET['id']) : 0;
 if ($id_recurso === 0) {
-    header("Location: listar.php");
+    header("Location: listarequipos.php");
     exit();
 }
 // Cargar lista de docentes
@@ -94,7 +94,7 @@ if (!$equipo) {
     <div class="container">
         <div class="header-actions">
         <h2><i class="fa-solid fa-pen-to-square" style="color: #f59e0b;"></i> Editar Recurso</h2> 
-    <a href="listar.php" class="btn-panel"><i class="fa-solid fa-arrow-left"></i> Volver</a>
+    <a href="listarequipos.php" class="btn-panel"><i class="fa-solid fa-arrow-left"></i> Volver</a>
     </div>
         <?php if (!empty($error)): ?>
             <div class="alert"><i class="fa-solid fa-triangle-exclamation"></i> <?php echo $error; ?></div>
@@ -115,7 +115,6 @@ if (!$equipo) {
                     </select>
                 </div>
             </div>
-
             <div class="grid-2">
                 <div class="form-group">
                     <label>Área de Referencia / Ubicación</label>
@@ -139,7 +138,6 @@ if (!$equipo) {
             <!-- Campos específicos para Laptop -->
             <div id="seccion_laptop" class="box-laptop">
                 <h4 style="font-size: 14px; color: #4338ca; margin-bottom: 10px;"><i class="fa-solid fa-laptop"></i> Configuración de Asignación de Laptop</h4>
-                
                 <div class="grid-2">
                     <div class="form-group">
                         <label>¿Es asignada a un docente fijo?</label>
@@ -148,7 +146,6 @@ if (!$equipo) {
                             <option value="Si" <?php echo ($equipo['es_predeterminado'] === 'Si') ? 'selected' : ''; ?>>Sí (Asignada a docente)</option>
                         </select>
                     </div>
-
                     <div class="form-group" id="grupo_profesor" style="display: <?php echo ($equipo['es_predeterminado'] === 'Si') ? 'block' : 'none'; ?>;">
                         <label>Profesor Predeterminado</label>
                         <select name="profesor_predeterminado" class="form-control">
