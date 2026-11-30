@@ -16,6 +16,16 @@ $hora_actual  = date('H:i');
 $sql_aulas = "SELECT ID_Aula, Numero_aula, Numero_laptops FROM aula ORDER BY Numero_aula ASC";
 $res_aulas = mysqli_query($conexion, $sql_aulas);
 
+$aulas_lista = [];
+$mapa_num_a_id = [];
+if ($res_aulas) {
+    while ($au = mysqli_fetch_assoc($res_aulas)) {
+        $aulas_lista[] = $au;
+        $num_limpio = strtoupper(trim($au['Numero_aula']));
+        $mapa_num_a_id[$num_limpio] = intval($au['ID_Aula']);
+    }
+}
+
 // 2. Obtener Docentes
 $sql_docentes = "SELECT ID_Docente, Nombres_apellidos FROM docentes ORDER BY Nombres_apellidos ASC";
 $res_docentes = mysqli_query($conexion, $sql_docentes);
@@ -31,7 +41,7 @@ if ($res_accesorios) {
     }
 }
 
-// 4. Obtener Laptops clasificadas por ID_Aula
+// 4. Obtener Laptops clasificadas por ID_Aula o Numero_aula
 $sql_laptops = "SELECT * FROM recurso_tecnologico WHERE LOWER(TRIM(Tipo)) = 'laptop' ORDER BY CAST(Codigo AS UNSIGNED) ASC, Codigo ASC";
 $res_laptops = mysqli_query($conexion, $sql_laptops);
 
@@ -50,6 +60,14 @@ if ($res_laptops) {
             }
         }
 
+        // Si no tiene ID_Aula pero sí tiene Numero_aula, vincularlo por nombre
+        if ($id_a === 0 && !empty($lap['Numero_aula'])) {
+            $n_lap = strtoupper(trim($lap['Numero_aula']));
+            if (isset($mapa_num_a_id[$n_lap])) {
+                $id_a = $mapa_num_a_id[$n_lap];
+            }
+        }
+
         if ($id_a > 0) {
             if (!isset($laptops_por_aula[$id_a])) {
                 $laptops_por_aula[$id_a] = [];
@@ -59,12 +77,13 @@ if ($res_laptops) {
     }
 }
 
-// 5. Obtener Reservas Activas ('Apartada') para bloquear cruces de horario en vivo
+// 5. Obtener Reservas Activas ('Apartada') para mostrar horarios ocupados y bloquear cruces
 $reservas_activas = [];
 $sql_res_act = "SELECT r.ID_Reserva, r.ID_Aula, r.Fecha, r.Hora_inicio, r.Hora_fin, r.Observaciones, d.Nombres_apellidos 
                 FROM reserva_aula r 
                 LEFT JOIN docentes d ON r.ID_Docente = d.ID_Docente 
-                WHERE r.Estado_devolucion = 'Apartada'";
+                WHERE r.Estado_devolucion = 'Apartada'
+                ORDER BY r.Hora_inicio ASC";
 $q_res_act = @mysqli_query($conexion, $sql_res_act);
 if ($q_res_act) {
     while ($ra = mysqli_fetch_assoc($q_res_act)) {
@@ -117,22 +136,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($q_cruce && mysqli_num_rows($q_cruce) > 0) {
             $cruce = mysqli_fetch_assoc($q_cruce);
             $doc_ocup = $cruce['Nombres_apellidos'] ?? 'otro docente';
-            $error = "Esta aula ya se encuentra apartada por $doc_ocup de {$cruce['Hora_inicio']} a {$cruce['Hora_fin']} en esa fecha.";
+            $h_ini_c = substr($cruce['Hora_inicio'], 0, 5);
+            $h_fin_c = substr($cruce['Hora_fin'], 0, 5);
+            $error = "Esta aula ya está apartada por $doc_ocup de $h_ini_c a $h_fin_c. Puedes apartarla después de las $h_fin_c.";
             $valido = false;
         }
     }
 
     if ($valido) {
-        // 1. Marcar laptops seleccionadas como Prestado y recopilar sus códigos/numeración
-      // 1. Marcar laptops seleccionadas como Prestado y recopilar sus códigos/numeración
+        // 1. Marcar laptops seleccionadas como Prestado y recopilar su numeración exacta
         $ids_laptops_validos = [];
         $codigos_laptops_txt = [];
 
         foreach ($laptops_seleccionadas as $id_lap) {
             if (strpos($id_lap, 'temp_') === 0) {
-                // Carpeta temporal (aula sin laptops vinculadas en BD): crearla como Prestado para llevar control real
+                // Si el aula no tenía laptops registradas en BD, crearlas con su numeración
                 $num_temp = mysqli_real_escape_string($conexion, str_replace('temp_', '', $id_lap));
-                $cod_nuevo = "A" . $id_aula . "-L" . $num_temp;
+                $cod_nuevo = "L-" . str_pad($num_temp, 2, "0", STR_PAD_LEFT);
                 mysqli_query($conexion, "INSERT INTO recurso_tecnologico (Codigo, Tipo, Estado, ID_Aula) VALUES ('$cod_nuevo', 'Laptop', 'Prestado', '$id_aula')");
                 $nuevo_id = mysqli_insert_id($conexion);
                 if ($nuevo_id > 0) {
@@ -154,9 +174,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        // 3. Construir texto con la numeración exacta de las laptops (usar count de códigos)
-        $cant_laps = count($codigos_laptops_txt);
-
         // 2. Marcar recursos tecnológicos adicionales (Proyectores, Controles TV) como Prestado
         $nombres_equipos_extra = [];
         $ids_recursos_extra = [];
@@ -175,7 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // 3. Construir texto con la numeración exacta de las laptops
-        $cant_laps = count($ids_laptops_validos);
+        $cant_laps = count($codigos_laptops_txt);
         $total_laps_aula = isset($laptops_por_aula[$id_aula]) ? count($laptops_por_aula[$id_aula]) : 0;
 
         if ($cant_laps > 0) {
@@ -216,16 +233,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header("Location: panel.php?reserva_exito=1");
             exit();
         } else {
-            // Respaldo en tabla prestamo si fallara
-            $nota_resp = "RESERVA_AULA | Aula ID #$id_aula | Horario: $hora_inicio a $hora_fin | " . $obs_final;
-            $sql_resp = "INSERT INTO prestamo (ID_Docente, ID_Aula, Fecha, Hora, Turno, Observaciones, Estado) 
-                         VALUES ('$id_docente', '$id_aula', '$fecha_res', '$hora_inicio', '$turno', '$nota_resp', 'Apartado')";
-            if (mysqli_query($conexion, $sql_resp)) {
-                header("Location: panel.php?reserva_exito=1");
-                exit();
-            } else {
-                $error = "Error SQL al registrar la reserva: " . mysqli_error($conexion);
-            }
+            $error = "Error SQL al registrar la reserva: " . mysqli_error($conexion);
         }
     }
 }
@@ -247,7 +255,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .btn-panel { background-color: #6366f1; color: white; padding: 8px 14px; border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
         .alert-box { background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; padding: 14px 18px; border-radius: 10px; font-size: 13px; font-weight: 500; margin-bottom: 20px; display: none; align-items: center; gap: 10px; }
         .alert-box.visible { display: flex; }
-        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .info-horarios-box { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 12px 16px; border-radius: 10px; font-size: 13px; margin-bottom: 18px; display: none; }
+        .info-horarios-box.visible { display: block; }
         .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; }
         .form-group { margin-bottom: 18px; }
         .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #475569; }
@@ -301,25 +310,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <span id="ui_alert_text"><?php echo $error; ?></span>
         </div>
 
+        <!-- AVISO EN VIVO DE HORARIOS YA APARTADOS EN ESA FECHA -->
+        <div id="info_horarios_dia" class="info-horarios-box"></div>
+
         <form method="POST" action="" onsubmit="return validarFormularioCompleto(event)">
             <div class="grid-3">
                 <div class="form-group">
                     <label><i class="fa-regular fa-calendar"></i> Fecha de Reserva</label>
-                    <input type="date" name="fecha_reserva" id="fecha_reserva" class="form-control" value="<?php echo $fecha_actual; ?>" onchange="actualizarDisponibilidadAulas()" required>
+                    <input type="date" name="fecha_reserva" id="fecha_reserva" class="form-control" value="<?php echo $fecha_actual; ?>" onchange="verificarTodoEnVivo()" required>
                 </div>
                 <div class="form-group">
                     <label><i class="fa-solid fa-door-open" style="color:#6366f1;"></i> Seleccionar Aula</label>
-                    <select name="id_aula" id="select_aula" class="form-control" onchange="renderizarLaptopsEnPantalla()" required>
+                    <select name="id_aula" id="select_aula" class="form-control" onchange="alCambiarAula()" required>
                         <option value="">-- Seleccione el Aula --</option>
-                        <?php if ($res_aulas && mysqli_num_rows($res_aulas) > 0): ?>
-                            <?php while($a = mysqli_fetch_assoc($res_aulas)): ?>
-                                <option value="<?php echo $a['ID_Aula']; ?>" 
-                                        data-nombre="Aula <?php echo htmlspecialchars($a['Numero_aula']); ?>"
-                                        data-capacidad="<?php echo $a['Numero_laptops']; ?>">
-                                    Aula <?php echo htmlspecialchars($a['Numero_aula']); ?> (Capacidad: <?php echo $a['Numero_laptops']; ?>)
-                                </option>
-                            <?php endwhile; ?>
-                        <?php endif; ?>
+                        <?php foreach($aulas_lista as $a): ?>
+                            <option value="<?php echo $a['ID_Aula']; ?>" 
+                                    data-nombre="Aula <?php echo htmlspecialchars($a['Numero_aula']); ?>"
+                                    data-capacidad="<?php echo $a['Numero_laptops']; ?>">
+                                Aula <?php echo htmlspecialchars($a['Numero_aula']); ?> (Capacidad: <?php echo $a['Numero_laptops']; ?>)
+                            </option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="form-group">
@@ -404,14 +414,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         const laptopsPorAulaData = <?php echo json_encode($laptops_por_aula); ?>;
         const reservasActivasData = <?php echo json_encode($reservas_activas); ?>;
 
+        function obtenerReservasDeAulaEnFecha(idAula, fecha) {
+            return reservasActivasData.filter(r => String(r.ID_Aula) === String(idAula) && r.Fecha === fecha);
+        }
+
         function obtenerCruceAula(idAula, fecha, horaIni, horaFin) {
-            for (let r of reservasActivasData) {
-                if (String(r.ID_Aula) === String(idAula) && r.Fecha === fecha) {
-                    let rIni = r.Hora_inicio.substring(0, 5);
-                    let rFin = r.Hora_fin.substring(0, 5);
-                    if (horaIni < rFin && horaFin > rIni) {
-                        return r;
-                    }
+            let lista = obtenerReservasDeAulaEnFecha(idAula, fecha);
+            for (let r of lista) {
+                let rIni = r.Hora_inicio.substring(0, 5);
+                let rFin = r.Hora_fin.substring(0, 5);
+                if (horaIni < rFin && horaFin > rIni) {
+                    return r;
                 }
             }
             return null;
@@ -423,26 +436,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             let inicio = document.getElementById('hora_inicio').value;
             let fin = document.getElementById('hora_fin').value;
 
+            let resumenDia = [];
+
             for (let opt of selectAula.options) {
                 if (!opt.value) continue;
                 let nombreBase = opt.getAttribute('data-nombre');
                 let cap = opt.getAttribute('data-capacidad');
+                let reservasDia = obtenerReservasDeAulaEnFecha(opt.value, fecha);
                 let cruce = obtenerCruceAula(opt.value, fecha, inicio, fin);
 
-                if (cruce) {
-                    opt.disabled = true;
-                    opt.text = `${nombreBase} (APARTADA ${cruce.Hora_inicio.substring(0,5)} - ${cruce.Hora_fin.substring(0,5)})`;
+                if (reservasDia.length > 0) {
+                    let tramos = reservasDia.map(r => `${r.Hora_inicio.substring(0,5)}-${r.Hora_fin.substring(0,5)}`).join(', ');
+                    let ultimaFin = reservasDia[reservasDia.length - 1].Hora_fin.substring(0, 5);
+                    resumenDia.push(`<strong>${nombreBase}:</strong> apartada de ${tramos} (libre desde ${ultimaFin})`);
+
+                    if (cruce) {
+                        opt.disabled = true;
+                        opt.text = `${nombreBase} — OCUPADA (${tramos}) | Libre desde ${ultimaFin}`;
+                    } else {
+                        opt.disabled = false;
+                        opt.text = `${nombreBase} — Apartada ${tramos} (Disponible en tu horario)`;
+                    }
                 } else {
                     opt.disabled = false;
                     opt.text = `${nombreBase} (Capacidad: ${cap})`;
                 }
             }
 
-            // Si el aula actualmente seleccionada quedó deshabilitada, limpiar selección
-            if (selectAula.selectedIndex > 0 && selectAula.options[selectAula.selectedIndex].disabled) {
-                selectAula.value = "";
+            let boxInfo = document.getElementById('info_horarios_dia');
+            if (resumenDia.length > 0) {
+                boxInfo.innerHTML = `<i class="fa-solid fa-clock"></i> <strong>Horarios apartados hoy (${fecha}):</strong> ` + resumenDia.join(' &nbsp;|&nbsp; ');
+                boxInfo.classList.add('visible');
+            } else {
+                boxInfo.classList.remove('visible');
             }
+        }
+
+        function alCambiarAula() {
             renderizarLaptopsEnPantalla();
+            verificarTodoEnVivo();
         }
 
         function renderizarLaptopsEnPantalla() {
@@ -462,7 +494,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     laptopsAMostrar.push({ ID_Recurso: 'temp_' + i, Codigo: i, Estado: 'Disponible' });
                 }
             } else {
-                contenedor.innerHTML = '<div style="color:#94a3b8; font-size:13px; padding:20px;">Por favor selecciona un aula disponible para cargar sus carpetas.</div>';
+                contenedor.innerHTML = '<div style="color:#94a3b8; font-size:13px; padding:20px;">Por favor selecciona un aula para cargar sus carpetas.</div>';
                 actualizarContador();
                 return;
             }
@@ -534,13 +566,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             let box = document.getElementById('ui_alert_box');
             document.getElementById('ui_alert_text').innerText = mensaje;
             box.classList.add('visible');
+            document.getElementById('btn_guardar_reserva').disabled = true;
         }
 
-        function ocultarError() { document.getElementById('ui_alert_box').classList.remove('visible'); }
+        function ocultarError() {
+            document.getElementById('ui_alert_box').classList.remove('visible');
+            document.getElementById('btn_guardar_reserva').disabled = false;
+        }
 
         function verificarTodoEnVivo() {
             actualizarDisponibilidadAulas();
 
+            let selectAula = document.getElementById('select_aula');
+            let idAula = selectAula.value;
+            let fecha = document.getElementById('fecha_reserva').value;
             let turno = document.getElementById('select_turno').value;
             let inicio = document.getElementById('hora_inicio').value;
             let fin = document.getElementById('hora_fin').value;
@@ -550,7 +589,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else if (turno === 'Tarde' && (inicio < "13:00" || fin > "18:30")) {
                 mostrarError("En la Tarde el horario permitido es entre 01:00 PM (13:00) y 06:30 PM (18:30)."); return false;
             }
-            if (inicio >= fin) { mostrarError("La hora de inicio debe ser menor que la hora de fin."); return false; }
+            if (inicio >= fin) {
+                mostrarError("La hora de inicio debe ser menor que la hora de fin."); return false;
+            }
+
+            if (idAula) {
+                let cruce = obtenerCruceAula(idAula, fecha, inicio, fin);
+                if (cruce) {
+                    let hIni = cruce.Hora_inicio.substring(0, 5);
+                    let hFin = cruce.Hora_fin.substring(0, 5);
+                    let doc = cruce.Nombres_apellidos || 'otro docente';
+                    mostrarError(`Aula apartada de ${hIni} a ${hFin} por ${doc}. Cambia la hora de inicio a ${hFin} o después para poder apartarla.`);
+                    return false;
+                }
+            }
 
             ocultarError();
             return true;
@@ -580,6 +632,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         window.onload = function() {
             actualizarDisponibilidadAulas();
+            renderizarLaptopsEnPantalla();
         };
     </script>
 </body>
