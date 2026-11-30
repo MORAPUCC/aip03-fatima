@@ -13,28 +13,61 @@ $mensaje = "";
 $error = "";
 
 // ==========================================
-// DEFINICIÓN DE PARÁMETROS VÁLIDOS DE SECCIÓN
+// VALIDACIÓN DE PARÁMETROS DE HORARIO
 // ==========================================
-function generarOpcionesValidas() {
-    $opciones = [];
-    // 1°, 2° y 3°: A hasta L
-    foreach ([1, 2, 3] as $grado) {
-        foreach (range('A', 'L') as $sec) {
-            $opciones[] = $grado . $sec;
-        }
+function normalizarYValidarCelda($valor) {
+    $v = strtoupper(trim(preg_replace('/\s+/', ' ', $valor)));
+    if ($v === '') {
+        return ['valido' => true, 'valor' => ''];
     }
-    // 4° y 5°: A hasta J
-    foreach ([4, 5] as $grado) {
-        foreach (range('A', 'J') as $sec) {
-            $opciones[] = $grado . $sec;
-        }
+
+    // 1. Códigos administrativos solos: AP, AE, TC, RE
+    if (in_array($v, ['AP', 'AE', 'TC', 'RE'], true)) {
+        return ['valido' => true, 'valor' => $v];
     }
-    // Códigos institucionales que aparecen en los horarios docentes
-    $especiales = ['AP', 'AE', 'TC', 'RE'];
-    return array_merge($opciones, $especiales);
+
+    // 2. Grado + Sección + Sufijo opcional (ej: "3F", "3F T", "3FT", "2A RE", "2ARE", "4I DPCC")
+    if (preg_match('/^([1-5])([A-Z])(?:\s*([A-Z]{1,6}))?$/', $v, $m)) {
+        $grado = intval($m[1]);
+        $seccion = $m[2];
+        $sufijo = isset($m[3]) ? $m[3] : '';
+
+        // Regla: 1°, 2° y 3° solo A-L | 4° y 5° solo A-J
+        if ($grado <= 3 && ($seccion < 'A' || $seccion > 'L')) {
+            return ['valido' => false, 'valor' => $v];
+        }
+        if ($grado >= 4 && ($seccion < 'A' || $seccion > 'J')) {
+            return ['valido' => false, 'valor' => $v];
+        }
+
+        // Si tiene sufijo (T, RE, DPCC, EPT, MAT, CYT, etc.), formatear con espacio: "3F T", "2A RE"
+        $formateado = $grado . $seccion . ($sufijo !== '' ? ' ' . $sufijo : '');
+        return ['valido' => true, 'valor' => $formateado];
+    }
+
+    return ['valido' => false, 'valor' => $v];
 }
 
-$opciones_validas = generarOpcionesValidas();
+// Generar sugerencias rápidas para el autocompletado
+function generarSugerencias() {
+    $sug = [];
+    foreach ([1, 2, 3] as $g) {
+        foreach (range('A', 'L') as $s) {
+            $sug[] = $g . $s;
+            $sug[] = $g . $s . ' T';
+            $sug[] = $g . $s . ' RE';
+        }
+    }
+    foreach ([4, 5] as $g) {
+        foreach (range('A', 'J') as $s) {
+            $sug[] = $g . $s;
+            $sug[] = $g . $s . ' T';
+            $sug[] = $g . $s . ' RE';
+        }
+    }
+    return array_merge($sug, ['AP', 'AE', 'TC', 'RE']);
+}
+$sugerencias_lista = generarSugerencias();
 
 // Cargar la lista de profesores
 $q_docentes = mysqli_query($conexion, "SELECT * FROM docentes");
@@ -67,7 +100,7 @@ if ($docente_sel > 0 && !isset($_GET['turno_manual']) && $tiene_horario_registra
     }
 }
 
-// GUARDAR HORARIO DOCENTE EN BASE DE DATOS (CON VALIDACIÓN ESTRICTA)
+// GUARDAR HORARIO DOCENTE EN BASE DE DATOS
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_horario'])) {
     $id_docente_post = intval($_POST['id_docente']);
     $turno_post = mysqli_real_escape_string($conexion, $_POST['turno']);
@@ -79,25 +112,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_horario'])) {
 
         foreach ($matriz_horario as $dia => $horas) {
             foreach ($horas as $num_hora => $seccion) {
-                // Limpiar espacios y convertir a mayúsculas
-                $sec_clean = strtoupper(preg_replace('/\s+/', '', trim($seccion)));
-                if ($sec_clean !== '') {
-                    // Verificar si cumple los parámetros (1-3: A-L, 4-5: A-J, o AP/AE/TC/RE)
-                    if (!in_array($sec_clean, $opciones_validas, true)) {
-                        $errores_celdas[] = "$dia ({$num_hora}° hora): '$sec_clean'";
-                    } else {
-                        $registros_limpios[] = [
-                            'dia' => mysqli_real_escape_string($conexion, $dia),
-                            'hora' => intval($num_hora),
-                            'seccion' => mysqli_real_escape_string($conexion, $sec_clean)
-                        ];
-                    }
+                $res_val = normalizarYValidarCelda($seccion);
+                if (!$res_val['valido']) {
+                    $errores_celdas[] = "$dia ({$num_hora}° hora): '{$res_val['valor']}'";
+                } elseif ($res_val['valor'] !== '') {
+                    $registros_limpios[] = [
+                        'dia' => mysqli_real_escape_string($conexion, $dia),
+                        'hora' => intval($num_hora),
+                        'seccion' => mysqli_real_escape_string($conexion, $res_val['valor'])
+                    ];
                 }
             }
         }
 
         if (!empty($errores_celdas)) {
-            $error = "Se encontraron valores no permitidos: " . implode(", ", $errores_celdas) . ". Solo se permite 1° a 3° (A-L), 4° a 5° (A-J) o AP, AE, TC, RE.";
+            $error = "Valores fuera de parámetro: " . implode(", ", $errores_celdas) . ". Recuerda: 1° a 3° (A-L), 4° a 5° (A-J) con sufijo opcional (T, RE, etc.) o AP, AE, TC, RE.";
             $docente_sel = $id_docente_post;
             $turno_sel = $_POST['turno'];
         } else {
@@ -228,7 +257,7 @@ if ($turno_sel === 'Mañana') {
             margin-bottom: 20px;
             display: flex;
             flex-wrap: wrap;
-            gap: 15px;
+            gap: 14px;
             align-items: center;
         }
         .param-badge {
@@ -417,9 +446,9 @@ if ($turno_sel === 'Mañana') {
         <!-- LEYENDA DE PARÁMETROS PERMITIDOS -->
         <div class="parametros-banner">
             <span><i class="fa-solid fa-shield-halved"></i> <strong>Parámetros permitidos:</strong></span>
-            <span>1°, 2° y 3° Grado: <span class="param-badge">A hasta L</span> (Ej: 1A, 2L, 3K)</span>
-            <span>4° y 5° Grado: <span class="param-badge">A hasta J</span> (Ej: 4A, 5J)</span>
-            <span>Códigos: <span class="param-badge">AP / AE / TC / RE</span></span>
+            <span>1°, 2° y 3°: <span class="param-badge">A hasta L</span> (Ej: 1A, 3F T, 2A RE)</span>
+            <span>4° y 5°: <span class="param-badge">A hasta J</span> (Ej: 4A, 5C RE, 4J T)</span>
+            <span>Bloques: <span class="param-badge">AP / AE / TC / RE</span></span>
         </div>
 
         <form method="GET" action="horarios.php" id="form_filtro">
@@ -469,7 +498,7 @@ if ($turno_sel === 'Mañana') {
 
         <!-- LISTA AUTOCOMPLETADA DE SECCIONES Y CÓDIGOS VÁLIDOS -->
         <datalist id="lista_secciones_validas">
-            <?php foreach($opciones_validas as $op): ?>
+            <?php foreach($sugerencias_lista as $op): ?>
                 <option value="<?php echo $op; ?>">
             <?php endforeach; ?>
         </datalist>
@@ -508,10 +537,10 @@ if ($turno_sel === 'Mañana') {
                                                class="input-sec <?php echo $es_esp ? 'especial' : ''; ?>" 
                                                name="horario[<?php echo $dia; ?>][<?php echo $num_h; ?>]" 
                                                value="<?php echo htmlspecialchars($val); ?>" 
-                                               maxlength="3"
-                                               placeholder="1A-5J"
-                                               oninput="validarCeldaEnVivo(this)"
-                                               onblur="validarCeldaEnVivo(this)">
+                                               maxlength="10"
+                                               placeholder="Ej: 3F T"
+                                               oninput="validarCeldaEnVivo(this, false)"
+                                               onblur="validarCeldaEnVivo(this, true)">
                                     </td>
                                 <?php endforeach; ?>
                             </tr>
@@ -543,28 +572,53 @@ if ($turno_sel === 'Mañana') {
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script>
-        const OPCIONES_VALIDAS = new Set(<?php echo json_encode($opciones_validas); ?>);
         const CODIGOS_ESPECIALES = new Set(['AP', 'AE', 'TC', 'RE']);
 
-        function validarCeldaEnVivo(input) {
-            let val = input.value.replace(/\s+/g, '').toUpperCase();
-            input.value = val;
+        function evaluarCelda(rawValor, formatear) {
+            let v = rawValor.toUpperCase().replace(/\s+/g, ' ');
+            let vTrim = v.trim();
+
+            if (vTrim === '') {
+                return { valido: true, texto: '', especial: false };
+            }
+
+            if (CODIGOS_ESPECIALES.has(vTrim)) {
+                return { valido: true, texto: vTrim, especial: true };
+            }
+
+            let m = vTrim.match(/^([1-5])([A-Z])(?:\s*([A-Z]{1,6}))?$/);
+            if (m) {
+                let grado = parseInt(m[1], 10);
+                let sec = m[2];
+                let suf = m[3] || '';
+
+                if (grado <= 3 && (sec < 'A' || sec > 'L')) {
+                    return { valido: false, texto: v, especial: false };
+                }
+                if (grado >= 4 && (sec < 'A' || sec > 'J')) {
+                    return { valido: false, texto: v, especial: false };
+                }
+
+                let textoFinal = formatear ? (grado + sec + (suf ? ' ' + suf : '')) : v;
+                return { valido: true, texto: textoFinal, especial: false };
+            }
+
+            return { valido: false, texto: v, especial: false };
+        }
+
+        function validarCeldaEnVivo(input, formatear) {
+            let res = evaluarCelda(input.value, formatear);
+            input.value = res.texto;
 
             input.classList.remove('invalido', 'especial');
-
-            if (val === '') {
-                return true;
-            }
-
-            if (OPCIONES_VALIDAS.has(val)) {
-                if (CODIGOS_ESPECIALES.has(val)) {
+            if (res.texto.trim() !== '') {
+                if (!res.valido) {
+                    input.classList.add('invalido');
+                } else if (res.especial) {
                     input.classList.add('especial');
                 }
-                return true;
-            } else {
-                input.classList.add('invalido');
-                return false;
             }
+            return res.valido;
         }
 
         function validarTablaCompleta(e) {
@@ -572,7 +626,7 @@ if ($turno_sel === 'Mañana') {
             let errores = [];
 
             inputs.forEach(inp => {
-                if (!validarCeldaEnVivo(inp)) {
+                if (!validarCeldaEnVivo(inp, true)) {
                     errores.push(inp.value);
                 }
             });
@@ -580,7 +634,7 @@ if ($turno_sel === 'Mañana') {
             let alertaJs = document.getElementById('alerta_js');
             if (errores.length > 0) {
                 e.preventDefault();
-                alertaJs.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Hay casillas marcadas en rojo con valores no permitidos (<strong>${errores.join(', ')}</strong>). Solo se acepta: <strong>1° a 3° (A hasta L)</strong>, <strong>4° a 5° (A hasta J)</strong> o <strong>AP, AE, TC, RE</strong>.`;
+                alertaJs.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Hay casillas marcadas en rojo con valores no permitidos (<strong>${errores.join(', ')}</strong>). Solo se acepta: <strong>1° a 3° (A hasta L)</strong>, <strong>4° a 5° (A hasta J)</strong> con sufijo opcional (T, RE, etc.) o <strong>AP, AE, TC, RE</strong>.`;
                 alertaJs.style.display = 'block';
                 alertaJs.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return false;
@@ -596,8 +650,7 @@ if ($turno_sel === 'Mañana') {
                 allowClear: true
             });
 
-            // Validar celdas precargadas al abrir
-            document.querySelectorAll('.input-sec').forEach(inp => validarCeldaEnVivo(inp));
+            document.querySelectorAll('.input-sec').forEach(inp => validarCeldaEnVivo(inp, true));
         });
     </script>
 </body>
