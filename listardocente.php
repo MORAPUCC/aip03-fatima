@@ -26,7 +26,8 @@ $resultado = mysqli_query($conexion, $sql);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Listado de Docentes - AIP Fátima</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">  
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
         body { background-color: #f0f4f8; color: #334155; min-height: 100vh; padding: 25px 20px; }
@@ -102,7 +103,7 @@ $resultado = mysqli_query($conexion, $sql);
 
             <!-- PESTAÑAS DE CLASIFICACIÓN POR ÁREA / CURSO -->
             <div class="tabs-container">
-                <a href="listar.php?area=Todos" class="tab-btn <?php echo ($area_filtro == 'Todos') ? 'active' : ''; ?>">
+                <a href="listardocente.php?area=Todos" class="tab-btn <?php echo ($area_filtro == 'Todos') ? 'active' : ''; ?>">
                     <i class="fa-solid fa-layer-group"></i> Todas las Áreas (<?php echo count($lista_areas); ?>)
                 </a>
                 <?php foreach ($lista_areas as $area): ?>
@@ -117,7 +118,7 @@ $resultado = mysqli_query($conexion, $sql);
             <div class="docentes-grid">
                 <?php while ($d = mysqli_fetch_assoc($resultado)): ?>
                     <?php 
-                        $es_femenino = (strcasecmp(trim($d['Sexo']), 'Femenino') === 0 || strcasecmp(trim($d['Sexo']), 'F') === 0);
+                        $es_femenino = (strcasecmp(trim($d['Sexo'] ?? ''), 'Femenino') === 0 || strcasecmp(trim($d['Sexo'] ?? ''), 'F') === 0);
                         $clase_avatar = $es_femenino ? 'avatar-femenino' : 'avatar-masculino';
                         $id_docente = $d['ID_Docente'];
                         // VERIFICAR SI ESTE DOCENTE TIENE HORARIO GUARDADO EN LA BASE DE DATOS
@@ -128,15 +129,15 @@ $resultado = mysqli_query($conexion, $sql);
                     <div class="docente-card">
                         <!-- AVATAR -->
                         <div class="avatar-container <?php echo $clase_avatar; ?>">
-                            <i class="fa-solid <?php echo $es_femenino ? 'fa-user' : 'fa-user'; ?>"></i>
+                            <i class="fa-solid fa-user"></i>
                         </div>
                         <!-- ID / DNI -->
-                        <span class="docente-dni">ID: <?php echo htmlspecialchars($d['ID_Docente']); ?></span>
+                        <span class="docente-dni">ID: <?php echo htmlspecialchars($d['ID_Docente'] ?? ''); ?></span>
                         <!-- Nombres y Apellidos -->
-                        <h3 class="docente-nombre"><?php echo htmlspecialchars($d['Nombres_apellidos']); ?></h3>
+                        <h3 class="docente-nombre"><?php echo htmlspecialchars($d['Nombres_apellidos'] ?? ''); ?></h3>
                         <!-- Información detallada -->
                         <div class="docente-info">
-                            <div><i class="fa-solid fa-venus-mars"></i> <span>Sexo: <strong><?php echo htmlspecialchars($d['Sexo']); ?></strong></span></div>
+                            <div><i class="fa-solid fa-venus-mars"></i> <span>Sexo: <strong><?php echo htmlspecialchars($d['Sexo'] ?? ''); ?></strong></span></div>
                             <div><i class="fa-solid fa-phone"></i> <span>Celular: <strong><?php echo htmlspecialchars($d['Celular'] ?: 'No registrado'); ?></strong></span></div>
                             <div><i class="fa-solid fa-book"></i> <span>Área/Curso: <strong><?php echo htmlspecialchars($d['Area/curso'] ?: 'General'); ?></strong></span></div>
                         </div>
@@ -157,7 +158,9 @@ $resultado = mysqli_query($conexion, $sql);
                             <a href="editardocente.php?id=<?php echo $d['ID_Docente']; ?>" class="btn-action btn-edit">
                                 <i class="fa-solid fa-pen"></i> Editar
                             </a>
-                            <a href="eliminardocente.php?id=<?php echo $d['ID_Docente']; ?>" class="btn-action btn-delete" onclick="return confirm('¿Desea eliminar a este docente?');">
+                            <a href="eliminardocente.php?id=<?php echo $d['ID_Docente']; ?>" 
+                               class="btn-action btn-delete" 
+                               onclick="confirmarEliminarDocente(event, this.href, '<?php echo htmlspecialchars($d['Nombres_apellidos'] ?? '', ENT_QUOTES); ?>')">
                                 <i class="fa-solid fa-trash"></i> Eliminar
                             </a>
                         </div>
@@ -172,5 +175,47 @@ $resultado = mysqli_query($conexion, $sql);
             </div>
         <?php endif; ?>
     </div>
+
+    <script>
+        function confirmarEliminarDocente(e, url, nombre) {
+            e.preventDefault();
+            Swal.fire({
+                title: '¿Eliminar docente?',
+                html: 'Vas a eliminar a:<br><b>' + nombre + '</b><br><small style="color:#64748b;">Esta acción no se puede deshacer.</small>',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar',
+                reverseButtons: true
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    window.location.href = url + '&confirmar=1';
+                }
+            });
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('msg') === 'deleted') {
+            Swal.fire({
+                title: '¡Eliminado!',
+                text: 'El docente ha sido eliminado correctamente.',
+                icon: 'success',
+                timer: 2000,
+                showConfirmButton: false
+            });
+            window.history.replaceState({}, document.title, window.location.pathname);
+        } else if (params.get('actualizado') === 'ok') {
+            Swal.fire({
+                title: '¡Actualizado!',
+                text: 'Los datos del docente se guardaron correctamente.',
+                icon: 'success',
+                timer: 2000,
+                showConfirmButton: false
+            });
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+    </script>
 </body>
 </html>
