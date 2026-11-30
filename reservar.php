@@ -30,8 +30,8 @@ if ($res_aulas) {
 $sql_docentes = "SELECT ID_Docente, Nombres_apellidos FROM docentes ORDER BY Nombres_apellidos ASC";
 $res_docentes = mysqli_query($conexion, $sql_docentes);
 
-// 3. Obtener Accesorios (Proyectores, Controles TV, etc. disponibles)
-$sql_accesorios = "SELECT ID_Recurso, Codigo, Tipo FROM recurso_tecnologico WHERE LOWER(TRIM(Tipo)) != 'laptop' AND Estado = 'Disponible' ORDER BY Tipo ASC, Codigo ASC";
+// 3. Obtener Accesorios (Proyectores, Controles TV, etc.)
+$sql_accesorios = "SELECT ID_Recurso, Codigo, Tipo, Estado FROM recurso_tecnologico WHERE LOWER(TRIM(Tipo)) != 'laptop' ORDER BY Tipo ASC, Codigo ASC";
 $res_accesorios = mysqli_query($conexion, $sql_accesorios);
 
 $lista_accesorios = [];
@@ -60,7 +60,6 @@ if ($res_laptops) {
             }
         }
 
-        // Si no tiene ID_Aula pero sí tiene Numero_aula, vincularlo por nombre
         if ($id_a === 0 && !empty($lap['Numero_aula'])) {
             $n_lap = strtoupper(trim($lap['Numero_aula']));
             if (isset($mapa_num_a_id[$n_lap])) {
@@ -77,7 +76,7 @@ if ($res_laptops) {
     }
 }
 
-// 5. Obtener Reservas Activas ('Apartada') para mostrar horarios ocupados y bloquear cruces
+// 5. Obtener Reservas Activas ('Apartada') con los IDs de recursos reservados por fecha/hora
 $reservas_activas = [];
 $sql_res_act = "SELECT r.ID_Reserva, r.ID_Aula, r.Fecha, r.Hora_inicio, r.Hora_fin, r.Observaciones, d.Nombres_apellidos 
                 FROM reserva_aula r 
@@ -87,6 +86,11 @@ $sql_res_act = "SELECT r.ID_Reserva, r.ID_Aula, r.Fecha, r.Hora_inicio, r.Hora_f
 $q_res_act = @mysqli_query($conexion, $sql_res_act);
 if ($q_res_act) {
     while ($ra = mysqli_fetch_assoc($q_res_act)) {
+        $ids_reservados = [];
+        if (!empty($ra['Observaciones']) && preg_match('/\[IDS:([0-9,]+)\]/', $ra['Observaciones'], $matches)) {
+            $ids_reservados = array_map('intval', explode(',', $matches[1]));
+        }
+        $ra['ids_recursos'] = $ids_reservados;
         $reservas_activas[] = $ra;
     }
 }
@@ -144,16 +148,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($valido) {
-        // 1. Marcar laptops seleccionadas como Prestado y recopilar su numeración exacta
+        $es_hoy = ($fecha_res === $fecha_actual);
+
+        // 1. Recopilar laptops seleccionadas (solo marcar Prestado físico si la reserva es HOY)
         $ids_laptops_validos = [];
         $codigos_laptops_txt = [];
 
         foreach ($laptops_seleccionadas as $id_lap) {
             if (strpos($id_lap, 'temp_') === 0) {
-                // Si el aula no tenía laptops registradas en BD, crearlas con su numeración
                 $num_temp = mysqli_real_escape_string($conexion, str_replace('temp_', '', $id_lap));
                 $cod_nuevo = "L-" . str_pad($num_temp, 2, "0", STR_PAD_LEFT);
-                mysqli_query($conexion, "INSERT INTO recurso_tecnologico (Codigo, Tipo, Estado, ID_Aula) VALUES ('$cod_nuevo', 'Laptop', 'Prestado', '$id_aula')");
+                $estado_nuevo = $es_hoy ? 'Prestado' : 'Disponible';
+                mysqli_query($conexion, "INSERT INTO recurso_tecnologico (Codigo, Tipo, Estado, ID_Aula) VALUES ('$cod_nuevo', 'Laptop', '$estado_nuevo', '$id_aula')");
                 $nuevo_id = mysqli_insert_id($conexion);
                 if ($nuevo_id > 0) {
                     $ids_laptops_validos[] = $nuevo_id;
@@ -164,17 +170,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($id_l > 0) {
                     $q_lap = mysqli_query($conexion, "SELECT Codigo, Estado FROM recurso_tecnologico WHERE ID_Recurso = '$id_l'");
                     if ($q_lap && $r_lap = mysqli_fetch_assoc($q_lap)) {
-                        if ($r_lap['Estado'] === 'Disponible') {
+                        // Si es hoy exige que esté Disponible; si es fecha futura basta con que no esté de baja
+                        if (!$es_hoy || $r_lap['Estado'] === 'Disponible') {
                             $ids_laptops_validos[] = $id_l;
                             $codigos_laptops_txt[] = "N° " . $r_lap['Codigo'];
-                            mysqli_query($conexion, "UPDATE recurso_tecnologico SET Estado = 'Prestado' WHERE ID_Recurso = '$id_l'");
+                            if ($es_hoy) {
+                                mysqli_query($conexion, "UPDATE recurso_tecnologico SET Estado = 'Prestado' WHERE ID_Recurso = '$id_l'");
+                            }
                         }
                     }
                 }
             }
         }
 
-        // 2. Marcar recursos tecnológicos adicionales (Proyectores, Controles TV) como Prestado
+        // 2. Recursos tecnológicos adicionales (Proyectores, Controles TV)
         $nombres_equipos_extra = [];
         $ids_recursos_extra = [];
         foreach ($accesorios_recursos_ids as $id_acc_rec) {
@@ -182,9 +191,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($id_ar > 0) {
                 $q_ar = mysqli_query($conexion, "SELECT Tipo, Codigo, Estado FROM recurso_tecnologico WHERE ID_Recurso = '$id_ar'");
                 if ($q_ar && $r_ar = mysqli_fetch_assoc($q_ar)) {
-                    if ($r_ar['Estado'] === 'Disponible') {
+                    if (!$es_hoy || $r_ar['Estado'] === 'Disponible') {
                         $ids_recursos_extra[] = $id_ar;
-                        mysqli_query($conexion, "UPDATE recurso_tecnologico SET Estado = 'Prestado' WHERE ID_Recurso = '$id_ar'");
+                        if ($es_hoy) {
+                            mysqli_query($conexion, "UPDATE recurso_tecnologico SET Estado = 'Prestado' WHERE ID_Recurso = '$id_ar'");
+                        }
                         $nombres_equipos_extra[] = $r_ar['Tipo'] . " N° " . $r_ar['Codigo'];
                     }
                 }
@@ -317,7 +328,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="grid-3">
                 <div class="form-group">
                     <label><i class="fa-regular fa-calendar"></i> Fecha de Reserva</label>
-                    <input type="date" name="fecha_reserva" id="fecha_reserva" class="form-control" value="<?php echo $fecha_actual; ?>" onchange="verificarTodoEnVivo()" required>
+                    <input type="date" name="fecha_reserva" id="fecha_reserva" class="form-control" value="<?php echo $fecha_actual; ?>" onchange="alCambiarFechaOHorario()" required>
                 </div>
                 <div class="form-group">
                     <label><i class="fa-solid fa-door-open" style="color:#6366f1;"></i> Seleccionar Aula</label>
@@ -355,11 +366,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
                 <div class="form-group">
                     <label>Hora Inicio</label>
-                    <input type="time" name="hora_inicio" id="hora_inicio" class="form-control" value="07:00" onchange="verificarTodoEnVivo()" required>
+                    <input type="time" name="hora_inicio" id="hora_inicio" class="form-control" value="07:00" onchange="alCambiarFechaOHorario()" required>
                 </div>
                 <div class="form-group">
                     <label>Hora Fin</label>
-                    <input type="time" name="hora_fin" id="hora_fin" class="form-control" value="12:50" onchange="verificarTodoEnVivo()" required>
+                    <input type="time" name="hora_fin" id="hora_fin" class="form-control" value="12:50" onchange="alCambiarFechaOHorario()" required>
                 </div>
             </div>
 
@@ -411,6 +422,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 
     <script>
+        const fechaHoyServidor = "<?php echo $fecha_actual; ?>";
         const laptopsPorAulaData = <?php echo json_encode($laptops_por_aula); ?>;
         const reservasActivasData = <?php echo json_encode($reservas_activas); ?>;
 
@@ -428,6 +440,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             return null;
+        }
+
+        // Obtener IDs de laptops reservadas específicamente en la fecha y horario elegidos
+        function obtenerIdsOcupadosEnHorario(idAula, fecha, horaIni, horaFin) {
+            let ocupados = new Set();
+            let lista = obtenerReservasDeAulaEnFecha(idAula, fecha);
+            for (let r of lista) {
+                let rIni = r.Hora_inicio.substring(0, 5);
+                let rFin = r.Hora_fin.substring(0, 5);
+                if (horaIni < rFin && horaFin > rIni && Array.isArray(r.ids_recursos)) {
+                    r.ids_recursos.forEach(id => ocupados.add(Number(id)));
+                }
+            }
+            return ocupados;
         }
 
         function actualizarDisponibilidadAulas() {
@@ -465,11 +491,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             let boxInfo = document.getElementById('info_horarios_dia');
             if (resumenDia.length > 0) {
-                boxInfo.innerHTML = `<i class="fa-solid fa-clock"></i> <strong>Horarios apartados hoy (${fecha}):</strong> ` + resumenDia.join(' &nbsp;|&nbsp; ');
+                boxInfo.innerHTML = `<i class="fa-solid fa-clock"></i> <strong>Horarios apartados el ${fecha}:</strong> ` + resumenDia.join(' &nbsp;|&nbsp; ');
                 boxInfo.classList.add('visible');
             } else {
                 boxInfo.classList.remove('visible');
             }
+        }
+
+        function alCambiarFechaOHorario() {
+            renderizarLaptopsEnPantalla();
+            verificarTodoEnVivo();
         }
 
         function alCambiarAula() {
@@ -480,6 +511,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         function renderizarLaptopsEnPantalla() {
             let selectAula = document.getElementById('select_aula');
             let idAula = selectAula.value;
+            let fecha = document.getElementById('fecha_reserva').value;
+            let inicio = document.getElementById('hora_inicio').value;
+            let fin = document.getElementById('hora_fin').value;
             let contenedor = document.getElementById('contenedor_columnas');
             contenedor.innerHTML = "";
 
@@ -499,6 +533,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 return;
             }
 
+            let esHoy = (fecha === fechaHoyServidor);
+            let idsOcupadosEnEseTurno = obtenerIdsOcupadosEnHorario(idAula, fecha, inicio, fin);
+
             let carpetasPorFila = 7;
             let totalFilas = Math.ceil(laptopsAMostrar.length / carpetasPorFila);
             let idx = 0;
@@ -514,7 +551,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (idx >= laptopsAMostrar.length) break;
 
                     let lap = laptopsAMostrar[idx];
-                    let isDisponible = (lap.Estado === 'Disponible');
+                    let idNum = Number(lap.ID_Recurso);
+
+                    // Disponible si NO está reservada en esa fecha/horario, y (si es hoy) no está Prestada físicamente
+                    let ocupadaPorReserva = idsOcupadosEnEseTurno.has(idNum);
+                    let ocupadaFisicaHoy = (esHoy && lap.Estado !== 'Disponible');
+                    let isDisponible = (!ocupadaPorReserva && !ocupadaFisicaHoy);
                     
                     let card = document.createElement('div');
                     card.className = `carpeta-card ${isDisponible ? '' : 'ocupada'}`;
@@ -525,7 +567,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <i class="fa-solid fa-laptop"></i>
                         <span class="lbl-num">Carpeta ${idx + 1}</span>
                         <span class="lbl-codigo">N° ${lap.Codigo}</span>
-                        ${!isDisponible ? '<span class="lbl-estado-ocup">Prestada</span>' : ''}
+                        ${!isDisponible ? '<span class="lbl-estado-ocup">Ocupada</span>' : ''}
                     `;
 
                     if (isDisponible) {
@@ -559,7 +601,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             let fin = document.getElementById('hora_fin');
             if (turno === 'Mañana') { inicio.value = "07:00"; fin.value = "12:50"; }
             else { inicio.value = "13:00"; fin.value = "18:30"; }
-            verificarTodoEnVivo();
+            alCambiarFechaOHorario();
         }
 
         function mostrarError(mensaje) {
