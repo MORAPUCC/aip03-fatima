@@ -20,7 +20,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {$nombres = mysqli_real_escape_string
                         `Area/curso` = '$area', 
                         Tipo = '$tipo' 
                        WHERE ID_Docente = '$id'";
-
         if (mysqli_query($conexion,$sql_update)) {
             header("Location: listardocente.php?actualizado=ok");
             exit();
