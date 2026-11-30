@@ -3,7 +3,7 @@ session_start();
 include('conexion.php');
 $error = "";
 // Cargar la lista de profesores para el desplegable de laptops
-$sql_profesores = "SELECT id_docente, CONCAT(nombres, ' ', apellidos) AS nombre_completo FROM docentes ORDER BY apellidos ASC";
+$sql_profesores = "SELECT ID_Docente AS id_docente, Nombres_apellidos AS nombre_completo FROM docentes ORDER BY Nombres_apellidos ASC";
 $res_profesores = mysqli_query($conexion, $sql_profesores);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
