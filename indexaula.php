@@ -357,7 +357,6 @@ $res_lista_aulas = mysqli_query($conexion, "SELECT * FROM aula ORDER BY Numero_a
                 contenedor.appendChild(divCol);
             }
         }
-
         function marcarAsignada(input) {
             let card = input.closest('.carpeta-card');
             if (input.value.trim() !== "") {
