@@ -5,12 +5,14 @@ $user = getenv('DB_USER') ?: 'avnadmin';
 $pass = getenv('DB_PASS') ?: 'AVNS_jQBnywuPVfkACCsUUeO';
 $db   = getenv('DB_NAME') ?: 'defaultdb';
 
-$conn = mysqli_init();
-$conn->ssl_set(NULL, NULL, __DIR__ . '/ca.pem', NULL, NULL);
+$conexion = mysqli_init();
+$conexion->ssl_set(NULL, NULL, __DIR__ . '/ca.pem', NULL, NULL);
 
-if (!$conn->real_connect($host, $user, $pass, $db, (int)$port, NULL, MYSQLI_CLIENT_SSL)) {
+if (!$conexion->real_connect($host, $user, $pass, $db, (int)$port, NULL, MYSQLI_CLIENT_SSL)) {
     die("Error de conexión: " . mysqli_connect_error());
 }
 
-$conn->set_charset("utf8mb4");
+$conexion->set_charset("utf8mb4");
+date_default_timezone_set('America/Lima');
+$conexion->query("SET time_zone = '-05:00'");
 ?>
