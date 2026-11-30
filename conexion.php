@@ -5,7 +5,7 @@ $usuario    = getenv('DB_USER') ?: "root";
 $contrasena = getenv('DB_PASS') !== false ? getenv('DB_PASS') : "";
 $base_datos = getenv('DB_NAME') ?: "aip03_fatima";
 
-$conexion = new mysqli($host, $usuario, $contrasena, $base_datos, (int)$puerto);
+$conexion = new mysqli("p:" . $host, $usuario, $contrasena, $base_datos, (int)$puerto);
 
 // Verificación de la conexión del proyecto
 if ($conexion->connect_error) {
