@@ -5,7 +5,7 @@ include('conexion.php');
 // --- CREACIÓN AUTOMÁTICA DE USUARIOS INICIALES (Si no existen aún) ---
 $usuarios_iniciales = [
     ['river', '02621681', 'Administrador'],
-    ['fiorella', '02766931', 'Administrador']
+    ['fiorella', '02766931', 'Administrador'],
     ['practicante', 'fatima2026', 'Administrador']
 ];
 
