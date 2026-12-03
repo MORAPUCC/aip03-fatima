@@ -2,6 +2,29 @@
 session_start();
 include('conexion.php');
 
+// --- CREACIÓN AUTOMÁTICA DE USUARIOS INICIALES (Si no existen aún) ---
+$usuarios_iniciales = [
+    ['river', '02621681', 'Administrador'],
+    ['fiorella', '02766931', 'Administrador']
+    ['practicante', 'fatima2026', 'Administrador']
+];
+
+foreach ($usuarios_iniciales as $u) {
+    $check = mysqli_prepare($conexion, "SELECT ID_Usuario FROM usuarios WHERE Usuario = ?");
+    mysqli_stmt_bind_param($check, "s", $u[0]);
+    mysqli_stmt_execute($check);
+    mysqli_stmt_store_result($check);
+
+    if (mysqli_stmt_num_rows($check) == 0) {
+        $ins = mysqli_prepare($conexion, "INSERT INTO usuarios (Usuario, Contrasena, Rol) VALUES (?, ?, ?)");
+        mysqli_stmt_bind_param($ins, "sss", $u[0], $u[1], $u[2]);
+        mysqli_stmt_execute($ins);
+        mysqli_stmt_close($ins);
+    }
+    mysqli_stmt_close($check);
+}
+// ----------------------------------------------------------------------
+
 $error = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
@@ -47,7 +70,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-  <style>
+    <style>
         * {
             box-sizing: border-box;
             margin: 0;
